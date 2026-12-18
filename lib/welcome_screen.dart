@@ -44,7 +44,7 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'The alarm stops only when you move.\nWake up with friends and see who gets up first.',
+                      'The alarm stops only when you move.\nBuild your streak and win every morning.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 16,

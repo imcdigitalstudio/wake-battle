@@ -24,6 +24,8 @@ void main() {
   }
 
   testWidgets('every screen', (t) async {
+    final errorBuilder = ErrorWidget.builder;
+    addTearDown(() => ErrorWidget.builder = errorBuilder);
     (await SharedPreferences.getInstance()).clear();
     app.main();
     await wait(t, 6000);
@@ -62,5 +64,6 @@ void main() {
     ));
     await shot(t, 'ios_10_awake_check');
     expect(t.takeException(), isNull);
+    ErrorWidget.builder = errorBuilder;
   });
 }
