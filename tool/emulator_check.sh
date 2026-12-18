@@ -33,19 +33,19 @@ tap "close"
 tap "big smile"
 tap "set alarm"
 shot 07_alarm_set 4; alive set_alarm
-adb shell input keyevent KEYCODE_BACK
 tap "week"
 shot 08_week; alive week
 tap "me"
 shot 09_me; alive me
 
-# 2. Make the alarm ring in 2 minutes, with the arms-up move
-adb shell am force-stop $PKG
+# 2. Make the alarm ring in 2 minutes while the app is open
 adb root; sleep 3; adb wait-for-device; sleep 2
-NOW=$(adb shell date +%s | tr -d '\r')
-H=$(adb shell date -d @$((NOW + 120)) +%H | tr -d '\r')
-M=$(adb shell date -d @$((NOW + 120)) +%M | tr -d '\r')
-cat > /tmp/prefs.xml <<XML
+set_alarm_in_2_min() {
+  adb shell am force-stop $PKG
+  NOW=$(adb shell date +%s | tr -d '\r')
+  H=$(adb shell date -d @$((NOW + 120)) +%H | tr -d '\r')
+  M=$(adb shell date -d @$((NOW + 120)) +%M | tr -d '\r')
+  cat > /tmp/prefs.xml <<XML
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
     <long name="flutter.hour" value="$((10#$H))" />
@@ -57,18 +57,35 @@ cat > /tmp/prefs.xml <<XML
     <boolean name="flutter.pro" value="true" />
 </map>
 XML
-APP_UID=$(adb shell stat -c %u /data/data/$PKG | tr -d '\r')
-adb push /tmp/prefs.xml /data/data/$PKG/shared_prefs/FlutterSharedPreferences.xml
-adb shell chown $APP_UID:$APP_UID /data/data/$PKG/shared_prefs/FlutterSharedPreferences.xml
-adb shell chmod 660 /data/data/$PKG/shared_prefs/FlutterSharedPreferences.xml
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+  APP_UID=$(adb shell stat -c %u /data/data/$PKG | tr -d '\r')
+  adb push /tmp/prefs.xml /data/data/$PKG/shared_prefs/FlutterSharedPreferences.xml
+  adb shell chown $APP_UID:$APP_UID /data/data/$PKG/shared_prefs/FlutterSharedPreferences.xml
+  adb shell chmod 660 /data/data/$PKG/shared_prefs/FlutterSharedPreferences.xml
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+}
+set_alarm_in_2_min
 shot 10_pro_home 12; alive pro_home
-sleep 120
+tap "week"
+shot 10b_pro_week
+tap "me"
+shot 10c_pro_me
+tap "alarm"
+sleep 100
 shot 11_ringing 15; alive ringing
-shot 12_ringing_later 10; alive ringing_later
-# Leave the app and wait, to see the alarm still rings with the app in the background
+shot 12_ringing_camera 10; alive ringing_camera
+adb shell input keyevent KEYCODE_BACK
+shot 12b_after_back_button 3; alive back_button
+
+# 3. Phone locked and app closed: the alarm must still show on the lock screen
+set_alarm_in_2_min
+sleep 10
 adb shell input keyevent KEYCODE_HOME
-shot 13_background 8
+sleep 2
+adb shell input keyevent KEYCODE_SLEEP
+sleep 125
+shot 13_locked_ringing 15; alive locked_ringing
+adb shell input keyevent KEYCODE_WAKEUP
+shot 14_locked_after_wake 5; alive locked_after_wake
 
 adb shell pidof "$PKG" > phone-test/pid.txt || echo "NOT RUNNING" > phone-test/pid.txt
 adb logcat -d > phone-test/logcat.txt

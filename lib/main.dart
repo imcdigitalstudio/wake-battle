@@ -82,6 +82,7 @@ class WakeBattleApp extends StatefulWidget {
 class _WakeBattleAppState extends State<WakeBattleApp> {
   StreamSubscription<AlarmSet>? _ringing;
   int? _showing;
+  int _round = 0;
 
   @override
   void initState() {
@@ -94,18 +95,28 @@ class _WakeBattleAppState extends State<WakeBattleApp> {
         ? mainAlarmId
         : (set.containsId(awakeCheckId) ? awakeCheckId : null);
     if (id == null || _showing == id) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final nav = navigatorKey.currentState;
-      if (nav == null) return;
-      _showing = id;
-      await nav.push(
-        MaterialPageRoute<void>(
-          builder: (_) => RingScreen(store: widget.store, alarmId: id),
-        ),
-      );
+    _showing = id;
+    // The app may be sitting still with no new frame coming, so ask for one.
+    // Without this the ring screen waited until something else moved.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openRing(id));
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  Future<void> _openRing(int id) async {
+    final nav = navigatorKey.currentState;
+    if (nav == null) {
       _showing = null;
-      if (mounted) setState(() {}); // refresh the streak on the home screen
-    });
+      return;
+    }
+    await nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => RingScreen(store: widget.store, alarmId: id),
+      ),
+    );
+    _showing = null;
+    if (mounted) setState(() => _round++); // refresh the streak on the home screen
+    // If another alarm is ringing now (like the awake check), show it too.
+    _onRinging(Alarm.ringing.value);
   }
 
   @override
@@ -121,7 +132,7 @@ class _WakeBattleAppState extends State<WakeBattleApp> {
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
       theme: WB.theme(),
-      home: AppRoot(key: ValueKey(_showing), store: widget.store),
+      home: AppRoot(key: ValueKey(_round), store: widget.store),
     );
   }
 }
