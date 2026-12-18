@@ -24,7 +24,8 @@ tap "monthly"
 shot 03_paywall_monthly
 tap "close"
 shot 04_home; alive home
-adb shell input swipe 540 1700 540 500 400
+read W H < <(adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /' | tr -d '\r')
+adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 400
 shot 05_home_scrolled
 tap "squats"
 shot 06_locked_move_opens_paywall

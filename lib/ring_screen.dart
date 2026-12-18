@@ -297,7 +297,7 @@ class _RingScreenState extends State<RingScreen> {
     await Alarm.stop(mainAlarmId);
     final s = await widget.store.recordWin(DateTime.now());
     await scheduleMainAlarm(widget.store); // tomorrow
-    await scheduleAwakeCheck();
+    if (widget.store.pro) await scheduleAwakeCheck(); // a Pro feature
     if (mounted) setState(() => _newStreak = s);
   }
 

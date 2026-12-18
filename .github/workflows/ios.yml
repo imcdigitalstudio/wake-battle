@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   ios:
     runs-on: macos-latest
@@ -19,3 +22,26 @@ jobs:
         run: flutter build ios --release --no-codesign
       - name: Size
         run: du -sh build/ios/iphoneos/Runner.app
+      - name: Start an iPhone test phone
+        run: |
+          xcrun simctl list devices available
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]( Pro)? \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Go through every screen on the iPhone test phone
+        run: |
+          mkdir -p phone-test
+          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d "$UDID" 2>&1 | tee phone-test/ios_test_log.txt
+          echo "===== IOS RESULT ====="
+          grep -E "All tests passed|Some tests failed|EXCEPTION|Error" phone-test/ios_test_log.txt | head -40
+      - name: Save iPhone test results to the ios-test branch
+        if: always()
+        run: |
+          cd phone-test
+          git init -q -b ios-test
+          git config user.name "test-bot"
+          git config user.email "test-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "iPhone test results for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ios-test
