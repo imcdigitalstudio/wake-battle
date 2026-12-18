@@ -34,6 +34,9 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // Keep all code for now, so camera and ML Kit parts are not removed.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

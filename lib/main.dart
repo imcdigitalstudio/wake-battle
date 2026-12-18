@@ -13,14 +13,46 @@ import 'theme.dart';
 final navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await Alarm.init();
-  final store = await Store.open();
-  // Make sure the next alarm is set, for example after the phone restarts.
-  if (store.enabled && !await Alarm.isRinging(mainAlarmId)) {
-    await scheduleMainAlarm(store);
-  }
-  runApp(WakeBattleApp(store: store));
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    // Show any error on screen, so a problem is never just a blank page.
+    ErrorWidget.builder = (d) => _ErrorView(d.exceptionAsString());
+    Store store;
+    try {
+      await Alarm.init().timeout(const Duration(seconds: 8));
+      store = await Store.open();
+      // Make sure the next alarm is set, for example after the phone restarts.
+      if (store.enabled && !await Alarm.isRinging(mainAlarmId)) {
+        await scheduleMainAlarm(store);
+      }
+    } catch (e, st) {
+      runApp(_ErrorApp('$e\n\n$st'));
+      return;
+    }
+    runApp(WakeBattleApp(store: store));
+  }, (e, st) => runApp(_ErrorApp('$e\n\n$st')));
+}
+
+class _ErrorApp extends StatelessWidget {
+  const _ErrorApp(this.message);
+  final String message;
+  @override
+  Widget build(BuildContext context) =>
+      MaterialApp(debugShowCheckedModeBanner: false, home: Scaffold(body: SafeArea(child: _ErrorView(message))));
+}
+
+class _ErrorView extends StatelessWidget {
+  const _ErrorView(this.message);
+  final String message;
+  @override
+  Widget build(BuildContext context) => Container(
+        color: const Color(0xFFFFF8F0),
+        padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(
+          child: Text('Something went wrong. Please send a screenshot.\n\n$message',
+              style: const TextStyle(color: Color(0xFF1D1B26), fontSize: 13, decoration: TextDecoration.none)),
+        ),
+      );
 }
 
 class WakeBattleApp extends StatefulWidget {
