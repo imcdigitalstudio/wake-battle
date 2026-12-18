@@ -18,7 +18,8 @@ DateTime nextTime(int hour, int minute, DateTime now) {
   return t;
 }
 
-AlarmSettings _settings(int id, DateTime when, String title, String body) => AlarmSettings(
+AlarmSettings _settings(int id, DateTime when, String title, String body) =>
+    AlarmSettings(
       id: id,
       dateTime: when,
       loopAudio: true,

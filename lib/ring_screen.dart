@@ -59,27 +59,40 @@ class _RingScreenState extends State<RingScreen> {
   Future<void> _start() async {
     if (_move == Move.walk) {
       setState(() => _hint = 'Get up and walk around');
-      _steps = Pedometer.stepCountStream.listen((e) {
-        _firstSteps ??= e.steps;
-        _setProgress(e.steps - _firstSteps!);
-      }, onError: (_) => setState(() => _hint = 'Step counter not working. Hold the button below.'));
+      _steps = Pedometer.stepCountStream.listen(
+        (e) {
+          _firstSteps ??= e.steps;
+          _setProgress(e.steps - _firstSteps!);
+        },
+        onError: (_) => setState(
+          () => _hint = 'Step counter not working. Hold the button below.',
+        ),
+      );
       return;
     }
     try {
       final cams = await availableCameras();
-      _cameraInfo = cams.firstWhere((c) => c.lensDirection == CameraLensDirection.front,
-          orElse: () => cams.first);
+      _cameraInfo = cams.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.front,
+        orElse: () => cams.first,
+      );
       final c = CameraController(
         _cameraInfo!,
         ResolutionPreset.medium,
         enableAudio: false,
-        imageFormatGroup: Platform.isAndroid ? ImageFormatGroup.nv21 : ImageFormatGroup.bgra8888,
+        imageFormatGroup: Platform.isAndroid
+            ? ImageFormatGroup.nv21
+            : ImageFormatGroup.bgra8888,
       );
       await c.initialize();
       if (_move.usesFace) {
-        _face = FaceDetector(options: FaceDetectorOptions(enableClassification: true));
+        _face = FaceDetector(
+          options: FaceDetectorOptions(enableClassification: true),
+        );
       } else {
-        _pose = PoseDetector(options: PoseDetectorOptions(mode: PoseDetectionMode.stream));
+        _pose = PoseDetector(
+          options: PoseDetectorOptions(mode: PoseDetectionMode.stream),
+        );
       }
       await c.startImageStream(_onFrame);
       if (!mounted) return;
@@ -88,7 +101,11 @@ class _RingScreenState extends State<RingScreen> {
         _hint = _move.howTo;
       });
     } catch (_) {
-      if (mounted) setState(() => _hint = 'Camera not working. Hold the button below to stop.');
+      if (mounted) {
+        setState(
+          () => _hint = 'Camera not working. Hold the button below to stop.',
+        );
+      }
     }
   }
 
@@ -100,9 +117,12 @@ class _RingScreenState extends State<RingScreen> {
       if (input == null) return;
       if (_face != null) {
         final faces = await _face!.processImage(input);
-        final smiling = faces.isNotEmpty && (faces.first.smilingProbability ?? 0) > 0.7;
+        final smiling =
+            faces.isNotEmpty && (faces.first.smilingProbability ?? 0) > 0.7;
         _hold.add(smiling, DateTime.now());
-        _hint = faces.isEmpty ? 'Show your face' : (smiling ? 'Keep smiling!' : 'Big smile!');
+        _hint = faces.isEmpty
+            ? 'Show your face'
+            : (smiling ? 'Keep smiling!' : 'Big smile!');
         _setProgress(_hold.seconds);
       } else if (_pose != null) {
         final poses = await _pose!.processImage(input);
@@ -126,7 +146,12 @@ class _RingScreenState extends State<RingScreen> {
   }
 
   /// Angle at the joint [mid], or null if the camera can't see all 3 points.
-  double? _angle(Pose pose, PoseLandmarkType a, PoseLandmarkType mid, PoseLandmarkType b) {
+  double? _angle(
+    Pose pose,
+    PoseLandmarkType a,
+    PoseLandmarkType mid,
+    PoseLandmarkType b,
+  ) {
     final pa = _pt(pose, a), pm = _pt(pose, mid), pb = _pt(pose, b);
     if (pa == null || pm == null || pb == null) return null;
     return angleAt(pm, pa, pb);
@@ -138,8 +163,18 @@ class _RingScreenState extends State<RingScreen> {
     switch (_move) {
       case Move.armsUp:
       case Move.stretch:
-        final l = _angle(pose, PoseLandmarkType.leftHip, PoseLandmarkType.leftShoulder, PoseLandmarkType.leftWrist);
-        final r = _angle(pose, PoseLandmarkType.rightHip, PoseLandmarkType.rightShoulder, PoseLandmarkType.rightWrist);
+        final l = _angle(
+          pose,
+          PoseLandmarkType.leftHip,
+          PoseLandmarkType.leftShoulder,
+          PoseLandmarkType.leftWrist,
+        );
+        final r = _angle(
+          pose,
+          PoseLandmarkType.rightHip,
+          PoseLandmarkType.rightShoulder,
+          PoseLandmarkType.rightWrist,
+        );
         if (l == null || r == null) {
           setState(() => _hint = 'Show your upper body and both arms');
           return;
@@ -157,8 +192,18 @@ class _RingScreenState extends State<RingScreen> {
       case Move.wallPushUps:
       case Move.pushUps:
         final a = _bestOf(
-          _angle(pose, PoseLandmarkType.leftShoulder, PoseLandmarkType.leftElbow, PoseLandmarkType.leftWrist),
-          _angle(pose, PoseLandmarkType.rightShoulder, PoseLandmarkType.rightElbow, PoseLandmarkType.rightWrist),
+          _angle(
+            pose,
+            PoseLandmarkType.leftShoulder,
+            PoseLandmarkType.leftElbow,
+            PoseLandmarkType.leftWrist,
+          ),
+          _angle(
+            pose,
+            PoseLandmarkType.rightShoulder,
+            PoseLandmarkType.rightElbow,
+            PoseLandmarkType.rightWrist,
+          ),
         );
         if (a == null) {
           setState(() => _hint = 'Turn sideways so the camera sees your arm');
@@ -169,8 +214,18 @@ class _RingScreenState extends State<RingScreen> {
         _setProgress(_bend.count);
       case Move.squats:
         final a = _bestOf(
-          _angle(pose, PoseLandmarkType.leftHip, PoseLandmarkType.leftKnee, PoseLandmarkType.leftAnkle),
-          _angle(pose, PoseLandmarkType.rightHip, PoseLandmarkType.rightKnee, PoseLandmarkType.rightAnkle),
+          _angle(
+            pose,
+            PoseLandmarkType.leftHip,
+            PoseLandmarkType.leftKnee,
+            PoseLandmarkType.leftAnkle,
+          ),
+          _angle(
+            pose,
+            PoseLandmarkType.rightHip,
+            PoseLandmarkType.rightKnee,
+            PoseLandmarkType.rightAnkle,
+          ),
         );
         if (a == null) {
           setState(() => _hint = 'Step back so the camera sees your legs');
@@ -299,56 +354,83 @@ class _RingScreenState extends State<RingScreen> {
     return PopScope(
       canPop: _done,
       child: Scaffold(
-        body: SafeArea(child: _isCheck ? _checkView() : (_done ? _doneView() : _moveView())),
+        body: SafeArea(
+          child: _isCheck ? _checkView() : (_done ? _doneView() : _moveView()),
+        ),
       ),
     );
   }
 
   Widget _checkView() => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Mascot(size: 160),
-            const SizedBox(height: 20),
-            const Text('Are you awake?', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            const Text('Tap below to show you are still up.', style: TextStyle(color: WB.muted)),
-            const SizedBox(height: 32),
-            GradientButton(label: "I'm awake", onTap: _imAwake),
-          ],
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Mascot(size: 160),
+        const SizedBox(height: 20),
+        const Text(
+          'Are you awake?',
+          style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
         ),
-      );
+        const SizedBox(height: 8),
+        const Text(
+          'Tap below to show you are still up.',
+          style: TextStyle(color: WB.muted),
+        ),
+        const SizedBox(height: 32),
+        GradientButton(label: "I'm awake", onTap: _imAwake),
+      ],
+    ),
+  );
 
   Widget _doneView() => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Text(
+          'Good morning!',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: WB.muted,
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Mascot(size: 180),
+        const SizedBox(height: 16),
+        Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text('Good morning!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: WB.muted)),
-            const SizedBox(height: 16),
-            const Mascot(size: 180),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.local_fire_department, size: 44, color: WB.orange),
-                ShaderMask(
-                  shaderCallback: (r) => WB.gradient.createShader(r),
-                  child: Text('$_newStreak',
-                      style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w800, color: Colors.white)),
+            const Icon(Icons.local_fire_department, size: 44, color: WB.orange),
+            ShaderMask(
+              shaderCallback: (r) => WB.gradient.createShader(r),
+              child: Text(
+                '$_newStreak',
+                style: const TextStyle(
+                  fontSize: 64,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
                 ),
-              ],
+              ),
             ),
-            const Text('day streak', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            const Text('I will check on you in 5 minutes.',
-                textAlign: TextAlign.center, style: TextStyle(color: WB.muted)),
-            const SizedBox(height: 32),
-            GradientButton(label: 'Done', onTap: () => Navigator.of(context).pop()),
           ],
         ),
-      );
+        const Text(
+          'day streak',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'I will check on you in 5 minutes.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: WB.muted),
+        ),
+        const SizedBox(height: 32),
+        GradientButton(label: 'Done', onTap: () => Navigator.of(context).pop()),
+      ],
+    ),
+  );
 
   Widget _moveView() {
     final c = _camera;
@@ -363,8 +445,17 @@ class _RingScreenState extends State<RingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Rise and shine!', style: TextStyle(color: WB.muted, fontSize: 15)),
-                    Text(_move.label, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+                    const Text(
+                      'Rise and shine!',
+                      style: TextStyle(color: WB.muted, fontSize: 15),
+                    ),
+                    Text(
+                      _move.label,
+                      style: const TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -385,19 +476,31 @@ class _RingScreenState extends State<RingScreen> {
                 backgroundColor: WB.line,
               ),
             ),
-            Text('$_progress / $_target', style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800)),
+            Text(
+              '$_progress / $_target',
+              style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800),
+            ),
           ],
         ),
         const SizedBox(height: 12),
-        Text(_hint, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        Text(
+          _hint,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 12),
         Expanded(
           child: c != null && c.value.isInitialized
               ? Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: ClipRRect(borderRadius: BorderRadius.circular(28), child: CameraPreview(c)),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: CameraPreview(c),
+                  ),
                 )
-              : const Center(child: Icon(Icons.directions_walk, size: 96, color: WB.line)),
+              : const Center(
+                  child: Icon(Icons.directions_walk, size: 96, color: WB.line),
+                ),
         ),
         Padding(
           padding: const EdgeInsets.all(16),
@@ -409,9 +512,14 @@ class _RingScreenState extends State<RingScreen> {
               height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                  color: WB.card, border: Border.all(color: WB.line), borderRadius: BorderRadius.circular(26)),
+                color: WB.card,
+                border: Border.all(color: WB.line),
+                borderRadius: BorderRadius.circular(26),
+              ),
               child: Text(
-                _emergencyLeft > 0 ? 'Keep holding... $_emergencyLeft' : 'Emergency stop: hold 10 seconds',
+                _emergencyLeft > 0
+                    ? 'Keep holding... $_emergencyLeft'
+                    : 'Emergency stop: hold 10 seconds',
                 style: const TextStyle(color: WB.muted),
               ),
             ),

@@ -91,11 +91,16 @@ class HoldTimer {
 
 /// Updates the streak after a win today.
 /// Returns the new streak. Days are counted as whole local days.
-int nextStreak({required int streak, required int? lastWinDay, required int today}) {
+int nextStreak({
+  required int streak,
+  required int? lastWinDay,
+  required int today,
+}) {
   if (lastWinDay == today) return streak;
   if (lastWinDay == today - 1) return streak + 1;
   return 1;
 }
 
 /// A day number that changes at local midnight.
-int dayNumber(DateTime t) => DateTime.utc(t.year, t.month, t.day).millisecondsSinceEpoch ~/ 86400000;
+int dayNumber(DateTime t) =>
+    DateTime.utc(t.year, t.month, t.day).millisecondsSinceEpoch ~/ 86400000;

@@ -20,19 +20,20 @@ class WB {
   ];
 
   static ThemeData theme() => ThemeData(
-        brightness: Brightness.light,
-        scaffoldBackgroundColor: bg,
-        colorScheme: const ColorScheme.light(
-          primary: orange,
-          secondary: yellow,
-          surface: card,
-          onSurface: text,
-        ),
-        useMaterial3: true,
-      );
+    brightness: Brightness.light,
+    scaffoldBackgroundColor: bg,
+    colorScheme: const ColorScheme.light(
+      primary: orange,
+      secondary: yellow,
+      surface: card,
+      onSurface: text,
+    ),
+    useMaterial3: true,
+  );
 
   /// A white rounded card with a soft warm shadow.
-  static BoxDecoration cardBox({double radius = 22, bool selected = false}) => BoxDecoration(
+  static BoxDecoration cardBox({double radius = 22, bool selected = false}) =>
+      BoxDecoration(
         color: card,
         borderRadius: BorderRadius.circular(radius),
         boxShadow: shadow,
@@ -49,7 +50,12 @@ class Mascot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipOval(
-      child: Image.asset('assets/mascot.jpg', width: size, height: size, fit: BoxFit.cover),
+      child: Image.asset(
+        'assets/mascot.jpg',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+      ),
     );
   }
 }
@@ -76,12 +82,22 @@ class GradientButton extends StatelessWidget {
               gradient: WB.gradient,
               borderRadius: BorderRadius.circular(30),
               boxShadow: const [
-                BoxShadow(color: Color(0x59FF661A), offset: Offset(0, 8), blurRadius: 20),
+                BoxShadow(
+                  color: Color(0x59FF661A),
+                  offset: Offset(0, 8),
+                  blurRadius: 20,
+                ),
               ],
             ),
             child: Center(
-              child: Text(label,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
         ),

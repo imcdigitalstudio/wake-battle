@@ -1,0 +1,24 @@
+"""Taps the first thing on the emulator screen whose text or label contains the given words."""
+import re
+import subprocess
+import sys
+import time
+
+want = sys.argv[1].lower()
+for attempt in range(4):
+    subprocess.run(["adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml"], capture_output=True)
+    xml = subprocess.run(["adb", "shell", "cat", "/sdcard/ui.xml"], capture_output=True, text=True).stdout
+    for node in re.findall(r"<node [^>]*>", xml):
+        label = " ".join(re.findall(r'(?:text|content-desc)="([^"]*)"', node)).lower()
+        if want in label:
+            b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+            if b:
+                x1, y1, x2, y2 = map(int, b.groups())
+                x, y = (x1 + x2) // 2, (y1 + y2) // 2
+                print(f"tap '{want}' at {x},{y}")
+                subprocess.run(["adb", "shell", "input", "tap", str(x), str(y)])
+                sys.exit(0)
+    time.sleep(2)
+print(f"NOT FOUND: '{want}'")
+with open("phone-test/not_found.txt", "a") as f:
+    f.write(want + "\n")

@@ -6,9 +6,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'alarms.dart';
 import 'home_screen.dart';
+import 'me_screen.dart';
+import 'paywall_screen.dart';
+import 'purchases.dart';
 import 'ring_screen.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'week_screen.dart';
+import 'welcome_screen.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
@@ -29,6 +34,8 @@ Future<void> main() async {
       runApp(_ErrorApp('$e\n\n$st'));
       return;
     }
+    // Talk to the store in the background, so the app opens fast.
+    unawaited(Purchases.instance.init());
     runApp(WakeBattleApp(store: store));
   }, (e, st) => runApp(_ErrorApp('$e\n\n$st')));
 }
@@ -37,8 +44,10 @@ class _ErrorApp extends StatelessWidget {
   const _ErrorApp(this.message);
   final String message;
   @override
-  Widget build(BuildContext context) =>
-      MaterialApp(debugShowCheckedModeBanner: false, home: Scaffold(body: SafeArea(child: _ErrorView(message))));
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: Scaffold(body: SafeArea(child: _ErrorView(message))),
+  );
 }
 
 class _ErrorView extends StatelessWidget {
@@ -46,13 +55,19 @@ class _ErrorView extends StatelessWidget {
   final String message;
   @override
   Widget build(BuildContext context) => Container(
-        color: const Color(0xFFFFF8F0),
-        padding: const EdgeInsets.all(20),
-        child: SingleChildScrollView(
-          child: Text('Something went wrong. Please send a screenshot.\n\n$message',
-              style: const TextStyle(color: Color(0xFF1D1B26), fontSize: 13, decoration: TextDecoration.none)),
+    color: const Color(0xFFFFF8F0),
+    padding: const EdgeInsets.all(20),
+    child: SingleChildScrollView(
+      child: Text(
+        'Something went wrong. Please send a screenshot.\n\n$message',
+        style: const TextStyle(
+          color: Color(0xFF1D1B26),
+          fontSize: 13,
+          decoration: TextDecoration.none,
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class WakeBattleApp extends StatefulWidget {
@@ -83,9 +98,11 @@ class _WakeBattleAppState extends State<WakeBattleApp> {
       final nav = navigatorKey.currentState;
       if (nav == null) return;
       _showing = id;
-      await nav.push(MaterialPageRoute<void>(
-        builder: (_) => RingScreen(store: widget.store, alarmId: id),
-      ));
+      await nav.push(
+        MaterialPageRoute<void>(
+          builder: (_) => RingScreen(store: widget.store, alarmId: id),
+        ),
+      );
       _showing = null;
       if (mounted) setState(() {}); // refresh the streak on the home screen
     });
@@ -104,7 +121,89 @@ class _WakeBattleAppState extends State<WakeBattleApp> {
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
       theme: WB.theme(),
-      home: HomeScreen(key: ValueKey(_showing), store: widget.store),
+      home: AppRoot(key: ValueKey(_showing), store: widget.store),
+    );
+  }
+}
+
+/// Picks the first screens for a new person, then shows the three tabs.
+class AppRoot extends StatefulWidget {
+  const AppRoot({super.key, required this.store});
+
+  final Store store;
+
+  @override
+  State<AppRoot> createState() => _AppRootState();
+}
+
+class _AppRootState extends State<AppRoot> {
+  late bool _welcomeDone = widget.store.onboarded;
+  int _tab = 0;
+
+  bool get _pro => widget.store.pro || Purchases.instance.isPro;
+
+  @override
+  void initState() {
+    super.initState();
+    Purchases.instance.onChange = () async {
+      if (Purchases.instance.isPro) await widget.store.setPro(true);
+      if (!mounted) return;
+      // Close the paywall once the person has paid.
+      final nav = Navigator.of(context);
+      if (nav.canPop()) nav.popUntil((r) => r.isFirst);
+      setState(() {});
+    };
+  }
+
+  Future<void> _openPaywall() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (c) => PaywallScreen(onClose: () => Navigator.of(c).pop()),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _finishWelcome() async {
+    await widget.store.setOnboarded();
+    setState(() => _welcomeDone = true);
+    if (!_pro) await _openPaywall();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_welcomeDone) return WelcomeScreen(onNext: _finishWelcome);
+    final pages = [
+      HomeScreen(store: widget.store, isPro: _pro, onUpgrade: _openPaywall),
+      WeekScreen(store: widget.store),
+      MeScreen(store: widget.store, isPro: _pro, onUpgrade: _openPaywall),
+    ];
+    return Scaffold(
+      body: IndexedStack(index: _tab, children: pages),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        backgroundColor: WB.card,
+        indicatorColor: const Color(0xFFFFE7D3),
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.alarm_outlined),
+            selectedIcon: Icon(Icons.alarm, color: WB.orange),
+            label: 'Alarm',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month, color: WB.orange),
+            label: 'Week',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person, color: WB.orange),
+            label: 'Me',
+          ),
+        ],
+      ),
     );
   }
 }
