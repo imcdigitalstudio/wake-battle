@@ -23,6 +23,15 @@ void main() {
     final s = await _store({});
     await t.pumpWidget(_wrap(s));
     expect(find.text('Wake Battle'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('style_pink')));
+    await t.tap(find.byKey(const Key('style_pink')));
+    await t.pumpAndSettle();
+    expect(WB.style, AppStyle.pink);
+    expect(s.appStyle, AppStyle.pink);
+    await t.tap(find.byKey(const Key('style_blue')));
+    await t.pumpAndSettle();
+    expect(WB.style, AppStyle.blue);
+    await t.ensureVisible(find.byKey(const Key('welcome_next')));
     await t.tap(find.byKey(const Key('welcome_next')));
     await t.pumpAndSettle();
     expect(find.text('Start 3 days free'), findsOneWidget);

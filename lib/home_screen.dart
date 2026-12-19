@@ -107,10 +107,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return 'Good evening';
   }
 
-  static const _tints = <Move, Color>{
-    Move.smile: Color(0xFFFFF1C7),
-    Move.armsUp: Color(0xFFFFE7D3),
-    Move.stretch: Color(0xFFFFE7D3),
+  Map<Move, Color> get _tints => <Move, Color>{
+    Move.smile: WB.tint2,
+    Move.armsUp: WB.tint,
+    Move.stretch: WB.tint,
     Move.walk: Color(0xFFDDF3E8),
     Move.wallPushUps: Color(0xFFE9E3FF),
     Move.squats: Color(0xFFE9E3FF),
@@ -136,12 +136,8 @@ class _HomeScreenState extends State<HomeScreen> {
         decoration: BoxDecoration(
           gradient: WB.gradient,
           borderRadius: BorderRadius.circular(28),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x4DFF7319),
-              offset: Offset(0, 10),
-              blurRadius: 24,
-            ),
+          boxShadow: [
+            BoxShadow(color: WB.glow, offset: Offset(0, 10), blurRadius: 24),
           ],
         ),
         child: Row(
@@ -237,13 +233,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     Text(
                       '${m.defaultTarget} ${m.unit} · ${m.isEasy ? 'Easy' : 'Harder'}',
-                      style: const TextStyle(fontSize: 13, color: WB.muted),
+                      style: TextStyle(fontSize: 13, color: WB.muted),
                     ),
                   ],
                 ),
               ),
               if (locked)
-                const Icon(Icons.lock_outline, color: WB.muted, size: 22)
+                Icon(Icons.lock_outline, color: WB.muted, size: 22)
               else
                 Container(
                   width: 26,
@@ -280,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Text(
                         _greeting(),
-                        style: const TextStyle(fontSize: 15, color: WB.muted),
+                        style: TextStyle(fontSize: 15, color: WB.muted),
                       ),
                       const Text(
                         'Wake-up alarm',
@@ -301,7 +297,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.local_fire_department,
                         color: WB.orange,
                         size: 18,
@@ -309,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 2),
                       Text(
                         '$streak',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: WB.orange,
                           fontWeight: FontWeight.w800,
                         ),
@@ -331,7 +327,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 8),
             Text(
               'How many ${_move.unit}',
-              style: const TextStyle(color: WB.muted, fontSize: 13),
+              style: TextStyle(color: WB.muted, fontSize: 13),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -357,7 +353,7 @@ class _HomeScreenState extends State<HomeScreen> {
             if (_enabled)
               TextButton(
                 onPressed: () => _save(enabled: false),
-                child: const Text(
+                child: Text(
                   'Turn alarm off',
                   style: TextStyle(color: WB.muted),
                 ),

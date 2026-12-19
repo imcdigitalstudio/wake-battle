@@ -373,7 +373,7 @@ class _RingScreenState extends State<RingScreen> {
           style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Tap below to show you are still up.',
           style: TextStyle(color: WB.muted),
         ),
@@ -388,7 +388,7 @@ class _RingScreenState extends State<RingScreen> {
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Text(
+        Text(
           'Good morning!',
           style: TextStyle(
             fontSize: 18,
@@ -402,7 +402,7 @@ class _RingScreenState extends State<RingScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.local_fire_department, size: 44, color: WB.orange),
+            Icon(Icons.local_fire_department, size: 44, color: WB.orange),
             ShaderMask(
               shaderCallback: (r) => WB.gradient.createShader(r),
               child: Text(
@@ -421,7 +421,7 @@ class _RingScreenState extends State<RingScreen> {
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'I will check on you in 5 minutes.',
           textAlign: TextAlign.center,
           style: TextStyle(color: WB.muted),
@@ -445,7 +445,7 @@ class _RingScreenState extends State<RingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Rise and shine!',
                       style: TextStyle(color: WB.muted, fontSize: 15),
                     ),
@@ -498,7 +498,7 @@ class _RingScreenState extends State<RingScreen> {
                     child: CameraPreview(c),
                   ),
                 )
-              : const Center(
+              : Center(
                   child: Icon(Icons.directions_walk, size: 96, color: WB.line),
                 ),
         ),
@@ -520,7 +520,7 @@ class _RingScreenState extends State<RingScreen> {
                 _emergencyLeft > 0
                     ? 'Keep holding... $_emergencyLeft'
                     : 'Emergency stop: hold 10 seconds',
-                style: const TextStyle(color: WB.muted),
+                style: TextStyle(color: WB.muted),
               ),
             ),
           ),

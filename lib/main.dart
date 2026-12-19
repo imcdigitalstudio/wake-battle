@@ -26,6 +26,7 @@ Future<void> main() async {
     try {
       await Alarm.init().timeout(const Duration(seconds: 8));
       store = await Store.open();
+      WB.use(store.appStyle);
       // Make sure the next alarm is set, for example after the phone restarts.
       if (store.enabled && !await Alarm.isRinging(mainAlarmId)) {
         await scheduleMainAlarm(store);
@@ -114,7 +115,8 @@ class _WakeBattleAppState extends State<WakeBattleApp> {
       ),
     );
     _showing = null;
-    if (mounted) setState(() => _round++); // refresh the streak on the home screen
+    // Redraw the home screen so the new streak shows.
+    if (mounted) setState(() => _round++);
     // If another alarm is ringing now (like the awake check), show it too.
     _onRinging(Alarm.ringing.value);
   }
@@ -127,12 +129,16 @@ class _WakeBattleAppState extends State<WakeBattleApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Wake Battle',
-      debugShowCheckedModeBanner: false,
-      navigatorKey: navigatorKey,
-      theme: WB.theme(),
-      home: AppRoot(key: ValueKey(_round), store: widget.store),
+    return ValueListenableBuilder<int>(
+      valueListenable: styleChanged,
+      builder: (context, _, _) => MaterialApp(
+        key: ValueKey(WB.style),
+        title: 'Wake Battle',
+        debugShowCheckedModeBanner: false,
+        navigatorKey: navigatorKey,
+        theme: WB.theme(),
+        home: AppRoot(key: ValueKey(_round), store: widget.store),
+      ),
     );
   }
 }
@@ -149,7 +155,8 @@ class AppRoot extends StatefulWidget {
 
 class _AppRootState extends State<AppRoot> {
   late bool _welcomeDone = widget.store.onboarded;
-  int _tab = 0;
+  // Kept outside the state, so the tab stays the same after a colour change.
+  static int _tab = 0;
 
   bool get _pro => widget.store.pro || Purchases.instance.isPro;
 
@@ -184,7 +191,9 @@ class _AppRootState extends State<AppRoot> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_welcomeDone) return WelcomeScreen(onNext: _finishWelcome);
+    if (!_welcomeDone) {
+      return WelcomeScreen(store: widget.store, onNext: _finishWelcome);
+    }
     final pages = [
       HomeScreen(store: widget.store, isPro: _pro, onUpgrade: _openPaywall),
       WeekScreen(store: widget.store),
@@ -195,9 +204,9 @@ class _AppRootState extends State<AppRoot> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         backgroundColor: WB.card,
-        indicatorColor: const Color(0xFFFFE7D3),
+        indicatorColor: WB.tint,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.alarm_outlined),
             selectedIcon: Icon(Icons.alarm, color: WB.orange),

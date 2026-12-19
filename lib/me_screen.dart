@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'purchases.dart';
 import 'store.dart';
+import 'style_picker.dart';
 import 'theme.dart';
 
 class MeScreen extends StatelessWidget {
@@ -28,7 +29,7 @@ class MeScreen extends StatelessWidget {
             value,
             style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
           ),
-          Text(label, style: const TextStyle(fontSize: 13, color: WB.muted)),
+          Text(label, style: TextStyle(fontSize: 13, color: WB.muted)),
         ],
       ),
     ),
@@ -101,7 +102,7 @@ class MeScreen extends StatelessWidget {
                           isPro
                               ? 'All moves unlocked'
                               : '2 moves. Pro unlocks all 7.',
-                          style: const TextStyle(fontSize: 13, color: WB.muted),
+                          style: TextStyle(fontSize: 13, color: WB.muted),
                         ),
                       ],
                     ),
@@ -117,6 +118,17 @@ class MeScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
+            Text(
+              'Colour',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: WB.muted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            StylePicker(store: store),
+            const SizedBox(height: 16),
             _row(Icons.restore, 'Restore purchase', () async {
               await Purchases.instance.restore();
               if (context.mounted) {
@@ -125,7 +137,7 @@ class MeScreen extends StatelessWidget {
                 );
               }
             }),
-            _row(Icons.lock_outline, 'Privacy', () {
+            _row(Icons.privacy_tip_outlined, 'Privacy', () {
               showDialog<void>(
                 context: context,
                 builder: (c) => AlertDialog(
@@ -172,7 +184,7 @@ class MeScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const Icon(Icons.chevron_right, color: WB.muted),
+              Icon(Icons.chevron_right, color: WB.muted),
             ],
           ),
         ),

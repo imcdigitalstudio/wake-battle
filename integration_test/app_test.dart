@@ -30,6 +30,10 @@ void main() {
     app.main();
     await wait(t, 6000);
     await shot(t, 'ios_01_welcome');
+    await t.tap(find.byKey(const Key('style_pink')));
+    await shot(t, 'ios_01b_welcome_pink');
+    await t.tap(find.byKey(const Key('style_blue')));
+    await wait(t);
 
     await t.tap(find.byKey(const Key('welcome_next')));
     await shot(t, 'ios_02_paywall');
@@ -49,6 +53,12 @@ void main() {
     await shot(t, 'ios_07_week');
     await t.tap(find.text('Me'));
     await shot(t, 'ios_08_me');
+    await t.tap(find.byKey(const Key('style_pink')));
+    await shot(t, 'ios_08b_me_pink');
+    await t.tap(find.text('Alarm'));
+    await shot(t, 'ios_08c_home_pink');
+    await t.tap(find.text('Me'));
+    await wait(t);
     await t.tap(find.text('Alarm'));
     await wait(t);
 

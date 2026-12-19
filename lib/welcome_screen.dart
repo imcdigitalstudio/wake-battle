@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'store.dart';
+import 'style_picker.dart';
 import 'theme.dart';
 
 /// First screen a new person sees.
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key, required this.onNext});
+  const WelcomeScreen({super.key, required this.store, required this.onNext});
 
+  final Store store;
   final VoidCallback onNext;
 
   @override
@@ -24,17 +27,17 @@ class WelcomeScreen extends StatelessWidget {
                     Container(
                       width: 230,
                       height: 230,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: RadialGradient(
-                          colors: [Color(0xE6FFD38A), Color(0x00FFD38A)],
+                          colors: [WB.tint, WB.tint.withValues(alpha: 0)],
                         ),
                       ),
                       alignment: Alignment.center,
                       child: const Mascot(size: 180),
                     ),
                     const SizedBox(height: 24),
-                    const Text(
+                    Text(
                       'Wake Battle',
                       style: TextStyle(
                         fontSize: 36,
@@ -43,7 +46,7 @@ class WelcomeScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
+                    Text(
                       'The alarm stops only when you move.\nBuild your streak and win every morning.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -65,6 +68,20 @@ class WelcomeScreen extends StatelessWidget {
                       icon: Icons.local_fire_department,
                       text: 'Build your wake-up streak',
                     ),
+                    const SizedBox(height: 18),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Pick your colour',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: WB.muted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    StylePicker(store: store),
                     const Spacer(),
                     GradientButton(
                       key: const Key('welcome_next'),
@@ -96,7 +113,7 @@ class _Point extends StatelessWidget {
           width: 38,
           height: 38,
           decoration: BoxDecoration(
-            color: const Color(0xFFFFE7D3),
+            color: WB.tint,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: WB.orange, size: 20),

@@ -33,7 +33,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         Container(
           width: 26,
           height: 26,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: WB.gradient,
           ),
@@ -107,7 +107,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           ),
                           child: Text(
                             badge,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: WB.orange,
@@ -117,10 +117,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       ],
                     ],
                   ),
-                  Text(
-                    sub,
-                    style: const TextStyle(fontSize: 13, color: WB.muted),
-                  ),
+                  Text(sub, style: TextStyle(fontSize: 13, color: WB.muted)),
                 ],
               ),
             ),
@@ -158,7 +155,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           color: WB.orange.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(100),
                         ),
-                        child: const Text(
+                        child: Text(
                           '3 DAYS FREE',
                           style: TextStyle(
                             fontSize: 12,
@@ -170,9 +167,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       const Spacer(),
                       IconButton(
                         key: const Key('paywall_close'),
-                    tooltip: 'Close',
+                        tooltip: 'Close',
                         onPressed: widget.onClose,
-                        icon: const Icon(Icons.close, color: WB.muted),
+                        icon: Icon(Icons.close, color: WB.muted),
                         style: IconButton.styleFrom(backgroundColor: WB.card),
                       ),
                     ],
@@ -180,7 +177,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -249,11 +246,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   Text(
                     'Then ${_plan == yearlyId ? '$yearly a year' : '$monthly a month'}. Cancel anytime in your store settings.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12, color: WB.muted),
+                    style: TextStyle(fontSize: 12, color: WB.muted),
                   ),
                   TextButton(
                     onPressed: () => Purchases.instance.restore(),
-                    child: const Text(
+                    child: Text(
                       'Restore purchase',
                       style: TextStyle(color: WB.muted),
                     ),

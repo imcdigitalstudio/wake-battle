@@ -1,28 +1,79 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Colors and styles from the bright design in Figma:
-/// cream background, white cards, sunny orange and a clock mascot.
+/// Goes up by one each time the colour style changes, so the app redraws.
+final styleChanged = ValueNotifier<int>(0);
+
+/// Switches the whole app to [s].
+void switchStyle(AppStyle s) {
+  WB.use(s);
+  styleChanged.value++;
+}
+
+/// The two colour styles a person can pick: blue or pink.
+enum AppStyle { blue, pink }
+
+/// Colours of the current style. Call [WB.use] to switch.
+/// The names (orange, yellow, red) are the main, light and deep accents.
 class WB {
-  static const bg = Color(0xFFFFF8F0);
-  static const card = Color(0xFFFFFFFF);
-  static const line = Color(0xFFEFE6DA);
-  static const text = Color(0xFF1D1B26);
-  static const muted = Color(0xFF7A7585);
-  static const orange = Color(0xFFFF6A1F);
-  static const yellow = Color(0xFFFFB21E);
-  static const red = Color(0xFFFF5E3A);
-  static const purple = Color(0xFF8B5CF6);
+  static AppStyle style = AppStyle.blue;
 
-  static const gradient = LinearGradient(colors: [yellow, red]);
+  static Color bg = const Color(0xFFF2F6FF);
+  static Color card = const Color(0xFFFFFFFF);
+  static Color line = const Color(0xFFDDE6F7);
+  static Color text = const Color(0xFF14213D);
+  static Color muted = const Color(0xFF6B7896);
+  static Color orange = const Color(0xFF2F6BFF);
+  static Color yellow = const Color(0xFF3EC5FF);
+  static Color red = const Color(0xFF3D4BFF);
+  static Color purple = const Color(0xFF8B5CF6);
+  static Color tint = const Color(0xFFE1EBFF);
+  static Color tint2 = const Color(0xFFDDF5FF);
+  static Color emptyDay = const Color(0xFFE6ECF7);
+  static Color glow = const Color(0x592F6BFF);
 
-  static const shadow = [
-    BoxShadow(color: Color(0x148C4D1A), offset: Offset(0, 6), blurRadius: 18),
+  static LinearGradient get gradient => LinearGradient(colors: [yellow, red]);
+
+  static List<BoxShadow> get shadow => [
+    BoxShadow(
+      color: text.withValues(alpha: 0.07),
+      offset: const Offset(0, 6),
+      blurRadius: 18,
+    ),
   ];
+
+  static void use(AppStyle s) {
+    style = s;
+    if (s == AppStyle.blue) {
+      bg = const Color(0xFFF2F6FF);
+      line = const Color(0xFFDDE6F7);
+      text = const Color(0xFF14213D);
+      muted = const Color(0xFF6B7896);
+      orange = const Color(0xFF2F6BFF);
+      yellow = const Color(0xFF3EC5FF);
+      red = const Color(0xFF3D4BFF);
+      tint = const Color(0xFFE1EBFF);
+      tint2 = const Color(0xFFDDF5FF);
+      emptyDay = const Color(0xFFE6ECF7);
+      glow = const Color(0x592F6BFF);
+    } else {
+      bg = const Color(0xFFFFF4F8);
+      line = const Color(0xFFF6DDE7);
+      text = const Color(0xFF2B1B24);
+      muted = const Color(0xFF8A6B79);
+      orange = const Color(0xFFFF4F9A);
+      yellow = const Color(0xFFFF9AC8);
+      red = const Color(0xFFE6337F);
+      tint = const Color(0xFFFFE1EE);
+      tint2 = const Color(0xFFFFEAF3);
+      emptyDay = const Color(0xFFF7E6EE);
+      glow = const Color(0x59FF4F9A);
+    }
+  }
 
   static ThemeData theme() => ThemeData(
     brightness: Brightness.light,
     scaffoldBackgroundColor: bg,
-    colorScheme: const ColorScheme.light(
+    colorScheme: ColorScheme.light(
       primary: orange,
       secondary: yellow,
       surface: card,

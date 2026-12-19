@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'counters.dart';
 import 'moves.dart';
+import 'theme.dart';
 
 /// Everything the app remembers on the phone.
 class Store {
@@ -29,6 +30,10 @@ class Store {
   /// Day numbers of the mornings the person won.
   Set<int> get winDays =>
       (_p.getStringList('winDays') ?? const []).map(int.parse).toSet();
+
+  AppStyle get appStyle =>
+      _p.getString('style') == 'pink' ? AppStyle.pink : AppStyle.blue;
+  Future<void> setAppStyle(AppStyle s) => _p.setString('style', s.name);
 
   Future<void> setOnboarded() => _p.setBool('onboarded', true);
   Future<void> setPro(bool v) => _p.setBool('pro', v);

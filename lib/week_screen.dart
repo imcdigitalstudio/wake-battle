@@ -33,7 +33,7 @@ class WeekScreen extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               '$count of 7 mornings won',
-              style: const TextStyle(fontSize: 15, color: WB.muted),
+              style: TextStyle(fontSize: 15, color: WB.muted),
             ),
             const SizedBox(height: 18),
             Container(
@@ -53,9 +53,7 @@ class WeekScreen extends StatelessWidget {
                             gradient: weekWins[i] ? WB.gradient : null,
                             color: weekWins[i]
                                 ? null
-                                : (monday + i > today
-                                      ? WB.bg
-                                      : const Color(0xFFF3ECE3)),
+                                : (monday + i > today ? WB.bg : WB.emptyDay),
                             border: monday + i == today
                                 ? Border.all(color: WB.orange, width: 2)
                                 : null,
@@ -86,9 +84,7 @@ class WeekScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFFF1C7), Color(0xFFFFE0CC)],
-                ),
+                gradient: LinearGradient(colors: [WB.tint2, WB.tint]),
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Column(
@@ -96,7 +92,7 @@ class WeekScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
