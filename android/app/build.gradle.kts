@@ -31,9 +31,9 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Test APKs use the debug keys. The Play Store file (PLAY_BUNDLE=1) is
+            // built unsigned and then signed with the private upload key.
+            signingConfig = if (System.getenv("PLAY_BUNDLE") == "1") null else signingConfigs.getByName("debug")
             // Keep all code for now, so camera and ML Kit parts are not removed.
             isMinifyEnabled = false
             isShrinkResources = false

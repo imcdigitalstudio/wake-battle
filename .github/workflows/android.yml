@@ -23,14 +23,17 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release --split-per-abi --target-platform android-arm64
+      - run: flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number=${{ github.run_number }}
+      - name: Build the Play Store file (signed later with the upload key)
+        run: PLAY_BUNDLE=1 flutter build appbundle --release --build-number=${{ github.run_number }}
       - name: Put the app file on the Releases page
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="build-${{ github.run_number }}"
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk WakeBattle.apk
-          gh release create "$TAG" WakeBattle.apk \
+          cp build/app/outputs/bundle/release/app-release.aab WakeBattle-unsigned.aab
+          gh release create "$TAG" WakeBattle.apk WakeBattle-unsigned.aab \
             --title "Wake Battle test build ${{ github.run_number }}" \
             --notes "Open this on your Android phone and tap WakeBattle.apk to install." \
             --latest
