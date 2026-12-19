@@ -92,7 +92,7 @@ class WB {
       );
 }
 
-/// The round alarm-clock mascot.
+/// The Wake Battle logo: the boxing alarm clock.
 class Mascot extends StatelessWidget {
   const Mascot({super.key, this.size = 104});
 
@@ -100,7 +100,8 @@ class Mascot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipOval(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.24),
       child: Image.asset(
         'assets/mascot.jpg',
         width: size,
