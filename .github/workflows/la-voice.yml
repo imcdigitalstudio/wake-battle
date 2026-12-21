@@ -1,0 +1,32 @@
+name: Launch Away - Reel voices
+
+on:
+  push:
+    branches: [launch-away]
+    paths: ['tool/reels/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install kokoro-onnx soundfile
+      - name: Get the Kokoro voice model (Apache 2.0)
+        run: |
+          curl -sSL -o kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+          curl -sSL -o voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+          ls -la
+      - run: python tool/reels/voice.py tool/reels/lines.json voices
+      - name: Put the voices on the Releases page
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          zip -r -q voices.zip voices
+          gh release create "launch-away-voices-${{ github.run_number }}" voices.zip --target "${{ github.sha }}" --title "Launch Away Reel voices ${{ github.run_number }}" --notes "Voice lines for Reels." --prerelease --latest=false

@@ -20,12 +20,12 @@ const bool autoplay = bool.fromEnvironment('AUTOPLAY');
 /// level, rocket, background.
 const demoPlaylist = [
   (450, 'r02_gold', 'bg08_galaxy'),
-  (380, 'r10_neon', 'bg01_night'),
+  (380, 'r05_silver', 'bg01_night'),
   (420, 'r04_candy', 'bg04_candy'),
   (300, 'r07_ice', 'bg05_snow'),
   (480, 'r06_firered', 'bg06_desert'),
-  (350, 'r05_silver', 'bg10_moon'),
-  (400, 'r08_rainbow', 'bg02_sunset'),
+  (350, 'r02_gold', 'bg10_moon'),
+  (400, 'r10_neon', 'bg02_sunset'),
   (460, 'r09_wood', 'bg07_hills'),
   (330, 'r03_shuttle', 'bg03_ocean'),
   (500, 'r01_classic', 'bg09_garden'),
@@ -105,6 +105,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     await state.useSkin(item.$2);
     await state.useBackground(item.$3);
     await _loadImages();
+    _reelLog('start $i ${item.$1} ${level.rockets.length}');
   }
 
   void _startLevel(int n) {
@@ -182,6 +183,11 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     if (mounted) setState(() {});
   }
 
+  /// Times for cutting Reels from the recording.
+  void _reelLog(String what) {
+    if (autoplay && demoMode) debugPrint('REEL ${DateTime.now().millisecondsSinceEpoch} $what');
+  }
+
   bool _onScreen(Offset p, double margin) =>
       p.dx > -margin && p.dy > -margin && p.dx < screen.width + margin && p.dy < screen.height + margin;
 
@@ -252,6 +258,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     s.sfx.buzz(strong: true);
     hearts--;
     _bumpsInLevel++;
+    _reelLog('bump');
     if (hearts <= 0) {
       lost = true;
       Future.delayed(const Duration(milliseconds: 500), () => s.sfx.play('lose'));
@@ -260,12 +267,14 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
 
   Future<void> _onWin() async {
     final s = widget.services;
+    _reelLog('win');
     s.sfx.play('win');
     s.sfx.buzz(strong: true);
     fx.stars(screen);
     await state.finishLevel(level.number);
     await Future.delayed(const Duration(milliseconds: 900));
     if (mounted) setState(() => _winShown = true);
+    _reelLog('card');
     if (autoplay && demoMode) {
       await Future.delayed(const Duration(milliseconds: 2200));
       if (mounted) _startDemo(_demoIndex + 1);
