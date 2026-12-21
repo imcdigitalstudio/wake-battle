@@ -241,6 +241,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     if (blocker == null) {
       rockets.remove(r);
       flights.add(_Flight(r, centerOf(r)));
+      _reelLog('fly');
       s.sfx.play('whoosh');
       s.sfx.buzz();
     } else {
