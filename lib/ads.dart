@@ -10,7 +10,7 @@ import 'state.dart';
 /// nothing. Before upload, put the real IDs from your AdMob account here,
 /// and the real app IDs in AndroidManifest.xml and ios/Runner/Info.plist.
 class AdIds {
-  static String get banner => Platform.isIOS ? 'ca-app-pub-3940256099942544/2435281174' : 'ca-app-pub-3940256099942544/9214589741';
+  static String get banner => Platform.isIOS ? 'ca-app-pub-3940256099942544/2934735716' : 'ca-app-pub-3940256099942544/6300978111';
   static String get interstitial => Platform.isIOS ? 'ca-app-pub-3940256099942544/4411468910' : 'ca-app-pub-3940256099942544/1033173712';
   static String get rewarded => Platform.isIOS ? 'ca-app-pub-3940256099942544/1712485313' : 'ca-app-pub-3940256099942544/5224354917';
 }
@@ -152,9 +152,8 @@ class _BannerSlotState extends State<BannerSlot> {
 
   Future<void> _load() async {
     if (!widget.ads.enabled || widget.ads.state.noAds) return;
-    final width = MediaQuery.sizeOf(context).width.truncate();
-    final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSizeWithOrientation(Orientation.portrait, width);
-    if (!mounted || size == null) return;
+    // A small standard banner, so the board stays big.
+    final size = MediaQuery.sizeOf(context).shortestSide >= 600 ? AdSize.leaderboard : AdSize.banner;
     _ad = BannerAd(
       adUnitId: AdIds.banner,
       size: size,
