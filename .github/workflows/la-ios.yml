@@ -1,0 +1,83 @@
+name: Launch Away - iPhone and iPad
+
+on:
+  push:
+    branches: [launch-away]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test
+      - name: Build the iPhone app (not signed yet)
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+      - name: Size
+        run: du -sh build/ios/iphoneos/Runner.app
+      - name: Play the game on an iPhone and an iPad
+        run: |
+          mkdir -p phone-test
+          xcrun simctl list devices available > phone-test/devices.txt
+          IPHONE=$(grep -E "iPhone 1[5-7] Pro Max \(" phone-test/devices.txt | tail -1 | grep -oE "[0-9A-F-]{36}")
+          IPAD=$(grep -E "iPad Pro 13-inch|iPad Pro \(12.9-inch\)" phone-test/devices.txt | tail -1 | grep -oE "[0-9A-F-]{36}")
+          echo "iPhone $IPHONE iPad $IPAD"
+          for pair in "iphone:$IPHONE" "ipad:$IPAD"; do
+            NAME=${pair%%:*}; UDID=${pair#*:}
+            [ -z "$UDID" ] && echo "no $NAME simulator" && continue
+            xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart --dart-define=SHOT_PREFIX=ios_$NAME -d "$UDID" 2>&1 | tee phone-test/ios_${NAME}_log.txt
+            xcrun simctl shutdown "$UDID" || true
+          done
+          echo "===== IOS RESULT ====="
+          grep -E "All tests passed|Some tests failed|EXCEPTION|Error" phone-test/ios_*_log.txt | head -40 || true
+      - name: Save results to the la-test-ios branch
+        if: always()
+        run: |
+          cd phone-test
+          git init -q -b la-test-ios
+          git config user.name "test-bot"
+          git config user.email "test-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "iPhone and iPad test for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" la-test-ios
+
+  reels:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - name: Build a self-playing game for recording
+        run: flutter build ios --simulator --debug --dart-define=DEMO=true --dart-define=AUTOPLAY=true --dart-define=START_LEVEL=1
+      - name: Record the game playing hard levels
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] Pro Max \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch "$UDID" com.imcdigitalstudio.launchaway
+          sleep 12
+          xcrun simctl terminate "$UDID" com.imcdigitalstudio.launchaway || true
+          sleep 2
+          xcrun simctl io "$UDID" recordVideo --codec h264 --force gameplay.mov &
+          REC=$!
+          sleep 2
+          xcrun simctl launch "$UDID" com.imcdigitalstudio.launchaway
+          sleep 330
+          kill -INT $REC; wait $REC || true
+          ls -la gameplay.mov
+          TAG="launch-away-reels-${{ github.run_number }}"
+          gh release create "$TAG" gameplay.mov --target "${{ github.sha }}" --title "Launch Away gameplay recording ${{ github.run_number }}" --notes "Raw gameplay for Reels." --prerelease --latest=false
