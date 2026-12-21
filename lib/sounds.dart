@@ -8,7 +8,8 @@ import 'state.dart';
 class Sfx {
   Sfx(this.state);
   final GameState state;
-  final _pools = <String, AudioPool>{};
+  final _players = <String, List<AudioPlayer>>{};
+  final _next = <String, int>{};
   bool _ready = false;
 
   static const names = ['tap', 'whoosh', 'blast', 'win', 'lose', 'button'];
@@ -16,12 +17,21 @@ class Sfx {
   Future<void> init() async {
     try {
       AudioCache.instance = AudioCache(prefix: 'assets/sounds/');
+      await AudioPlayer.global.setAudioContext(AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build());
       for (final n in names) {
-        _pools[n] = await AudioPool.createFromAsset(
-          path: '$n.wav',
-          maxPlayers: n == 'whoosh' || n == 'tap' ? 4 : 2,
-          playerMode: PlayerMode.lowLatency,
-        );
+        final count = n == 'whoosh' || n == 'tap' ? 4 : 2;
+        final list = <AudioPlayer>[];
+        for (var i = 0; i < count; i++) {
+          final p = AudioPlayer();
+          // No position updates: they would keep the screen redrawing.
+          p.positionUpdater = null;
+          await p.setPlayerMode(PlayerMode.lowLatency);
+          await p.setReleaseMode(ReleaseMode.stop);
+          await p.setSource(AssetSource('$n.wav'));
+          list.add(p);
+        }
+        _players[n] = list;
+        _next[n] = 0;
       }
       _ready = true;
     } catch (e) {
@@ -31,9 +41,18 @@ class Sfx {
 
   void play(String name, {double volume = 1}) {
     if (!_ready || !state.sound) return;
-    try {
-      _pools[name]?.start(volume: volume);
-    } catch (_) {}
+    final list = _players[name];
+    if (list == null || list.isEmpty) return;
+    final i = _next[name]!;
+    _next[name] = (i + 1) % list.length;
+    final p = list[i];
+    () async {
+      try {
+        await p.stop();
+        await p.setVolume(volume);
+        await p.resume();
+      } catch (_) {}
+    }();
   }
 
   void buzz({bool strong = false}) {

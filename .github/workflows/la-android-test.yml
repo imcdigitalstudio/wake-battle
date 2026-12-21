@@ -17,9 +17,10 @@ jobs:
       matrix:
         include:
           - name: phone
-            profile: ""
+            size: ""
           - name: tablet
-            profile: pixel_c
+            size: "1600x2560"
+            density: "320"
     steps:
       - name: Free disk space
         run: |
@@ -45,10 +46,10 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
-          profile: ${{ matrix.profile }}
           disable-animations: true
           script: |
             mkdir -p phone-test
+            if [ -n "${{ matrix.size }}" ]; then adb shell wm size ${{ matrix.size }}; adb shell wm density ${{ matrix.density }}; sleep 5; fi
             adb shell wm size > phone-test/android_${{ matrix.name }}_size.txt
             flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart --dart-define=SHOT_PREFIX=android_${{ matrix.name }} 2>&1 | tee phone-test/android_${{ matrix.name }}_log.txt; adb logcat -d | grep -E "FATAL|AndroidRuntime|flutter" | tail -200 > phone-test/android_${{ matrix.name }}_logcat.txt || true
       - name: Result
