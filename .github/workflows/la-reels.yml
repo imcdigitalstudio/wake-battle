@@ -28,13 +28,19 @@ jobs:
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
           xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
+          # Warm up: let the phone finish its first-boot messages and open the game once.
+          sleep 45
+          xcrun simctl launch "$UDID" com.imcdigitalstudio.launchaway
+          sleep 20
+          xcrun simctl terminate "$UDID" com.imcdigitalstudio.launchaway || true
+          sleep 20
           xcrun simctl spawn "$UDID" log stream --style compact --predicate 'eventMessage CONTAINS "REEL"' > os_log.txt 2>&1 &
           python3 -c 'import time;print("RECORD", int(time.time()*1000))' > timeline.txt
           xcrun simctl io "$UDID" recordVideo --codec h264 --force gameplay.mov &
           REC=$!
           sleep 3
           xcrun simctl launch --console "$UDID" com.imcdigitalstudio.launchaway > app_log.txt 2>&1 &
-          sleep 300
+          sleep 320
           kill -INT $REC; wait $REC || true
           grep "REEL" app_log.txt >> timeline.txt || true
           echo "--- os log" >> timeline.txt
