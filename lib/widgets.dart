@@ -48,8 +48,9 @@ class RoundIconButton extends StatelessWidget {
 }
 
 class Hearts extends StatelessWidget {
-  const Hearts({super.key, required this.count});
+  const Hearts({super.key, required this.count, this.size = 28});
   final int count;
+  final double size;
   @override
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
@@ -62,7 +63,7 @@ class Hearts extends StatelessWidget {
                 duration: const Duration(milliseconds: 250),
                 child: Icon(
                   Icons.favorite_rounded,
-                  size: 28,
+                  size: size,
                   color: i < count ? Palette.pink : const Color(0x66FFFFFF),
                   shadows: const [Shadow(color: Color(0x55000000), blurRadius: 4)],
                 ),
@@ -124,7 +125,8 @@ class ToolButton extends StatelessWidget {
 }
 
 class BigButton extends StatelessWidget {
-  const BigButton({super.key, required this.text, required this.onTap, this.color = Palette.gold, this.textColor = Palette.deep, this.icon, this.width = 260});
+  const BigButton({super.key, required this.text, required this.onTap, this.color = Palette.gold, this.textColor = Palette.deep, this.icon, this.width = 260, this.scale = 1});
+  final double scale;
   final String text;
   final VoidCallback onTap;
   final Color color;
@@ -133,21 +135,21 @@ class BigButton extends StatelessWidget {
   final double width;
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: width,
-        height: 60,
+        width: width * scale,
+        height: 60 * scale,
         child: Material(
           color: color,
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(30 * scale),
           elevation: 4,
           shadowColor: const Color(0x66000000),
           child: InkWell(
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.circular(30 * scale),
             onTap: onTap,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (icon != null) ...[Icon(icon, color: textColor, size: 26), const SizedBox(width: 8)],
-                Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: textColor))),
+                if (icon != null) ...[Icon(icon, color: textColor, size: 26 * scale), SizedBox(width: 8 * scale)],
+                Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 21 * scale, fontWeight: FontWeight.w900, color: textColor))),
               ],
             ),
           ),

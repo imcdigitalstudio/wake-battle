@@ -53,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final st = s.state;
+    final k = MediaQuery.sizeOf(context).shortestSide >= 600 ? 1.5 : 1.0;
     return Scaffold(
       backgroundColor: Palette.deep,
       body: Stack(
@@ -66,16 +67,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
                   child: Row(
                     children: [
-                      RoundIconButton(key: const Key('settings'), icon: Icons.settings_rounded, onTap: () => _settings(context)),
+                      RoundIconButton(key: const Key('settings'), size: 48 * k, icon: Icons.settings_rounded, onTap: () => _settings(context)),
                       const Spacer(),
-                      RoundIconButton(key: const Key('levels'), icon: Icons.grid_view_rounded, onTap: () => _levels(context)),
+                      RoundIconButton(key: const Key('levels'), size: 48 * k, icon: Icons.grid_view_rounded, onTap: () => _levels(context)),
                     ],
                   ),
                 ),
                 const Spacer(flex: 2),
-                const OutlinedText('Launch Away', size: 52),
+                OutlinedText('Launch Away', size: 52 * k),
                 const SizedBox(height: 4),
-                const OutlinedText('Rocket Puzzle', size: 22, weight: FontWeight.w700),
+                OutlinedText('Rocket Puzzle', size: 22 * k, weight: FontWeight.w700),
                 const Spacer(),
                 AnimatedBuilder(
                   animation: _float,
@@ -83,12 +84,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     offset: Offset(0, -14 * Curves.easeInOut.transform(_float.value)),
                     child: Transform.rotate(angle: 0.08 * sin(_float.value * pi), child: child),
                   ),
-                  child: Image.asset(st.skinData.image(0), height: 190),
+                  child: Image.asset(st.skinData.image(0), height: 190 * k),
                 ),
                 const Spacer(),
-                BigButton(key: const Key('play'), text: 'Play  Level ${st.level}', icon: Icons.rocket_launch_rounded, onTap: _play),
+                BigButton(key: const Key('play'), scale: k, text: 'Play  Level ${st.level}', icon: Icons.rocket_launch_rounded, onTap: _play),
                 const SizedBox(height: 16),
-                BigButton(key: const Key('shop'), text: 'Shop', icon: Icons.storefront_rounded, color: Colors.white, textColor: Palette.purple, onTap: _shop),
+                BigButton(key: const Key('shop'), scale: k, text: 'Shop', icon: Icons.storefront_rounded, color: Colors.white, textColor: Palette.purple, onTap: _shop),
                 const Spacer(flex: 2),
                 const OutlinedText('by IMC DIGITAL STUDIO', size: 12, weight: FontWeight.w600),
                 const SizedBox(height: 10),

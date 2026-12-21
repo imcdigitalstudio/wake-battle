@@ -101,10 +101,11 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     _demoIndex = i;
     images.clear();
     _startLevel(item.$1);
-    _autoWait = 2.6; // show the full board first
+    _autoWait = 99;
     await state.useSkin(item.$2);
     await state.useBackground(item.$3);
     await _loadImages();
+    _autoWait = 2.6; // show the full board first
     _reelLog('start $i ${item.$1} ${level.rockets.length}');
   }
 
@@ -364,6 +365,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final bg = state.backgroundData;
     final textColor = Colors.white;
+    final k = MediaQuery.sizeOf(context).shortestSide >= 600 ? 1.5 : 1.0;
     return Scaffold(
       backgroundColor: Palette.deep,
       body: Stack(
@@ -379,6 +381,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                     children: [
                       RoundIconButton(
                         key: const Key('back'),
+                        size: 48 * k,
                         icon: Icons.home_rounded,
                         onTap: () {
                           widget.services.sfx.play('button');
@@ -388,18 +391,18 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                       Expanded(
                         child: Column(
                           children: [
-                            OutlinedText('Level ${level.number}', size: 30, color: textColor),
+                            OutlinedText('Level ${level.number}', size: 30 * k, color: textColor),
                             const SizedBox(height: 2),
                             OutlinedText(
                               removeMode ? 'Tap a rocket to remove it' : 'Tap a rocket to fly it out',
-                              size: 14,
+                              size: 14 * k,
                               color: textColor.withValues(alpha: 0.92),
                               weight: FontWeight.w600,
                             ),
                           ],
                         ),
                       ),
-                      Hearts(count: hearts),
+                      Hearts(count: hearts, size: 28 * k),
                     ],
                   ),
                 ),
@@ -427,9 +430,9 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      ToolButton(key: const Key('tool_hint'), icon: Icons.lightbulb_rounded, label: 'Hint', count: state.hints, onTap: () => _useTool(_Tool.hint)),
-                      ToolButton(key: const Key('tool_remove'), icon: Icons.auto_fix_high_rounded, label: 'Remove', count: state.removes, active: removeMode, onTap: () => _useTool(_Tool.remove)),
-                      ToolButton(key: const Key('tool_shuffle'), icon: Icons.shuffle_rounded, label: 'Shuffle', count: state.shuffles, onTap: () => _useTool(_Tool.shuffle)),
+                      SizedBox(width: 86 * k, height: 96 * k, child: FittedBox(child: ToolButton(key: const Key('tool_hint'), icon: Icons.lightbulb_rounded, label: 'Hint', count: state.hints, onTap: () => _useTool(_Tool.hint)))),
+                      SizedBox(width: 86 * k, height: 96 * k, child: FittedBox(child: ToolButton(key: const Key('tool_remove'), icon: Icons.auto_fix_high_rounded, label: 'Remove', count: state.removes, active: removeMode, onTap: () => _useTool(_Tool.remove)))),
+                      SizedBox(width: 86 * k, height: 96 * k, child: FittedBox(child: ToolButton(key: const Key('tool_shuffle'), icon: Icons.shuffle_rounded, label: 'Shuffle', count: state.shuffles, onTap: () => _useTool(_Tool.shuffle)))),
                     ],
                   ),
                 ),

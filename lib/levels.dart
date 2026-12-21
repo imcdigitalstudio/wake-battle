@@ -41,15 +41,16 @@ class LevelShape {
 }
 
 LevelShape shapeFor(int n) {
+  // Taller than wide, to fit a phone held upright.
   if (n <= 1) return const LevelShape(3, 3, 3, 3, 0);
   if (n <= 3) return const LevelShape(3, 3, 4, 5, 0.2);
   if (n <= 8) return const LevelShape(4, 4, 6, 9, 0.4);
-  if (n <= 20) return const LevelShape(4, 5, 10, 14, 0.5);
-  if (n <= 45) return const LevelShape(5, 6, 14, 20, 0.6);
-  if (n <= 90) return const LevelShape(5, 7, 20, 27, 0.7);
-  if (n <= 170) return const LevelShape(6, 8, 27, 37, 0.75);
-  if (n <= 300) return const LevelShape(7, 9, 36, 48, 0.8);
-  return const LevelShape(7, 10, 46, 60, 0.85);
+  if (n <= 20) return const LevelShape(5, 4, 10, 14, 0.5);
+  if (n <= 45) return const LevelShape(6, 5, 14, 20, 0.6);
+  if (n <= 90) return const LevelShape(7, 5, 20, 27, 0.7);
+  if (n <= 170) return const LevelShape(8, 6, 27, 37, 0.75);
+  if (n <= 300) return const LevelShape(9, 7, 36, 48, 0.8);
+  return const LevelShape(10, 7, 46, 60, 0.85);
 }
 
 /// True when nothing stands between (r,c) and the edge, going [d].
