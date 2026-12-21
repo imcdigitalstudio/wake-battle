@@ -45,7 +45,7 @@ void main() {
     final s = await services();
     await t.pumpWidget(LaunchAwayApp(services: s));
     await frames(t, 5);
-    expect(find.text('Launch Away'), findsOneWidget);
+    expect(find.text('Launch Away'), findsWidgets);
     await t.tap(find.byKey(const Key('play')));
     await frames(t, 30);
     await loadImages(t);
@@ -61,7 +61,7 @@ void main() {
       await frames(t, 20);
     }
     expect(s.state.level, 3);
-    expect(find.text('Level 3'), findsOneWidget);
+    expect(find.text('Level 3'), findsWidgets);
   });
 
   testWidgets('3 bumps lose the level', (t) async {

@@ -12,20 +12,28 @@ class OutlinedText extends StatelessWidget {
   final FontWeight weight;
   final TextAlign align;
   @override
-  Widget build(BuildContext context) => Text(
-        text,
-        textAlign: align,
-        style: TextStyle(
+  Widget build(BuildContext context) {
+    TextStyle style(Paint? fg) => TextStyle(
           fontSize: size,
           fontWeight: weight,
-          color: color,
+          color: fg == null ? color : null,
+          foreground: fg,
           letterSpacing: 0.3,
-          shadows: const [
-            Shadow(color: Color(0x99241B5C), blurRadius: 6, offset: Offset(0, 2)),
-            Shadow(color: Color(0x66241B5C), blurRadius: 2),
-          ],
-        ),
-      );
+          shadows: fg == null ? null : const [Shadow(color: Color(0x88241B5C), blurRadius: 6, offset: Offset(0, 2))],
+        );
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size * 0.16
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xE6241B5C);
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Text(text, textAlign: align, style: style(edge)),
+        Text(text, textAlign: align, style: style(null)),
+      ],
+    );
+  }
 }
 
 class RoundIconButton extends StatelessWidget {
