@@ -288,7 +288,16 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
       return;
     }
     if (free.isEmpty) return;
-    _tapRocket(free[fx.rnd.nextInt(free.length)]);
+    // Prefer rockets with a long way to fly, so the fire and smoke show well.
+    int path(Rocket r) => r.dir.dr < 0
+        ? r.r
+        : r.dir.dr > 0
+        ? level.rows - 1 - r.r
+        : r.dir.dc < 0
+        ? r.c
+        : level.cols - 1 - r.c;
+    free.sort((a, b) => path(b).compareTo(path(a)));
+    _tapRocket(free[fx.rnd.nextInt(min(3, free.length))]);
     // Think between taps, sometimes longer.
     _autoWait = 1.5 + fx.rnd.nextDouble() * 1.0 + (fx.rnd.nextInt(4) == 0 ? 1.2 : 0);
   }
