@@ -1,0 +1,56 @@
+name: Launch Away - Reels frame recorder
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  level:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        idx: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Desktop tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good xvfb ffmpeg mesa-utils libgl1-mesa-dri
+      - run: flutter pub get
+      - name: Build the recorder
+        run: |
+          mkdir -p out
+          flutter build linux --release --dart-define=DEMO=true --dart-define=AUTOPLAY=true --dart-define=TEASE=true --dart-define=START_LEVEL=1 \
+            --dart-define=DEMO_ONLY=${{ matrix.idx }} --dart-define=RENDER=$PWD/out/level_${{ matrix.idx }}.mp4
+      - name: Record level ${{ matrix.idx }} frame by frame
+        run: |
+          cd build/linux/x64/release/bundle
+          GDK_SCALE=2 timeout 80m xvfb-run -s "-nocursor -screen 0 1080x1920x24" ./launch_away 2>&1 | grep -E "REEL|rror" | tee $GITHUB_WORKSPACE/out/log_${{ matrix.idx }}.txt
+          ls -la $GITHUB_WORKSPACE/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: level-${{ matrix.idx }}
+          path: out/
+  publish:
+    needs: level
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all
+          merge-multiple: true
+      - name: Put the recordings on the Releases page
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -la all
+          cd all && zip -q ../tease.zip * && cd ..
+          gh release create "launch-away-tease-${{ github.run_number }}" tease.zip --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Launch Away Reel recordings ${{ github.run_number }}" --notes "Frame-by-frame gameplay for Reels." --prerelease --latest=false

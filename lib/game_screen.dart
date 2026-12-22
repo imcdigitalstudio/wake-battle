@@ -9,12 +9,24 @@ import 'ads.dart';
 import 'catalog.dart';
 import 'fx.dart';
 import 'levels.dart';
+import 'reel_render.dart';
 import 'services.dart';
 import 'state.dart';
 import 'widgets.dart';
 
 /// Plays itself, for Reels and test phones.
 const bool autoplay = bool.fromEnvironment('AUTOPLAY');
+
+/// Reel mode: plays slowly like a person, makes a few moves and mistakes,
+/// then stops with 1 heart left, so viewers want to solve it themselves.
+const bool tease = bool.fromEnvironment('TEASE');
+
+/// Desktop Reel recorder: steps the game 1/30 s per saved frame into this file.
+const String renderOut = String.fromEnvironment('RENDER');
+const bool renderMode = renderOut != '';
+
+/// Record only this one level of the playlist (-1: all of them).
+const int demoOnly = int.fromEnvironment('DEMO_ONLY', defaultValue: -1);
 
 /// Hard levels the game plays by itself when recording Reels:
 /// level, rocket, background.
@@ -66,9 +78,14 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   _Bump? bump;
   final fx = Particles();
   final shakes = <int, double>{}; // rocket id -> time left
+  final taps = <(Offset, double)>[]; // tap rings: where, age
   final images = <int, ui.Image>{};
   late final Ticker _ticker;
   Duration _last = Duration.zero;
+  final _shotKey = GlobalKey();
+  ReelRecorder? _rec;
+  final _timers = <(double, void Function())>[]; // game-time timers
+  void _after(double sec, void Function() fn) => _timers.add((time + sec, fn));
   double time = 0;
   int hearts = 3;
   int? hintId;
@@ -81,6 +98,8 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   Size screen = Size.zero;
   double _autoWait = 1.2;
   bool _autoBumped = false;
+  int _teaseMoves = 0;
+  bool _teaseDone = false;
   int _bumpsInLevel = 0;
   int _demoIndex = 0;
 
@@ -88,8 +107,12 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
+    if (renderMode) {
+      _rec = ReelRecorder(renderOut);
+      _rec!.start();
+    }
     if (autoplay && demoMode) {
-      _startDemo(0);
+      _startDemo(demoOnly >= 0 ? demoOnly : 0);
     } else {
       _startLevel(widget.levelNumber);
       _loadImages();
@@ -105,7 +128,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     await state.useSkin(item.$2);
     await state.useBackground(item.$3);
     await _loadImages();
-    _autoWait = 2.6; // show the full board first
+    _autoWait = tease ? 3.5 : 2.6; // show the full board first
     _reelLog('start $i ${item.$1} ${level.rockets.length}');
   }
 
@@ -122,6 +145,8 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     _winShown = false;
     _autoWait = 1.4;
     _autoBumped = false;
+    _teaseMoves = 0;
+    _teaseDone = false;
     _bumpsInLevel = 0;
     if (n == 1 && !state.tutorialDone) {
       final free = rockets.where((r) => canFly(level.rows, level.cols, rockets, r));
@@ -152,11 +177,23 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     var dt = (now - _last).inMicroseconds / 1e6;
     _last = now;
     if (dt <= 0 || dt > 0.1) dt = 1 / 60;
+    if (renderMode) {
+      final rec = _rec;
+      if (rec == null || rec.busy) return;
+      dt = 1 / 30;
+      WidgetsBinding.instance.addPostFrameCallback((_) => rec.capture(_shotKey));
+      rec.busy = true;
+    }
     time += dt;
+    final due = _timers.where((t) => t.$1 <= time).toList();
+    _timers.removeWhere((t) => t.$1 <= time);
+    for (final t in due) {
+      t.$2();
+    }
 
     for (final f in flights) {
       f.age += dt;
-      f.speed += 5200 * dt;
+      f.speed += (tease ? 2400 : 5200) * dt;
       final v = dirVec(f.rocket.dir);
       f.pos += v * f.speed * dt;
       fx.exhaust(f.pos - v * cell * 0.42, v, cell, dt);
@@ -174,6 +211,10 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     }
     shakes.updateAll((_, v) => v - dt);
     shakes.removeWhere((_, v) => v <= 0);
+    for (var i = 0; i < taps.length; i++) {
+      taps[i] = (taps[i].$1, taps[i].$2 + dt);
+    }
+    taps.removeWhere((t) => t.$2 > 0.45);
     fx.update(dt);
 
     if (!won && !lost && rockets.isEmpty && flights.isEmpty) {
@@ -186,16 +227,22 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
 
   /// Times for cutting Reels from the recording.
   void _reelLog(String what) {
-    if (autoplay && demoMode) debugPrint('REEL ${DateTime.now().millisecondsSinceEpoch} $what');
+    if (autoplay && demoMode) {
+      final ms = renderMode ? (time * 1000).round() : DateTime.now().millisecondsSinceEpoch;
+      debugPrint('REEL $ms $what');
+    }
   }
 
-  bool _onScreen(Offset p, double margin) =>
-      p.dx > -margin && p.dy > -margin && p.dx < screen.width + margin && p.dy < screen.height + margin;
+  bool _onScreen(Offset p, double margin) => p.dx > -margin && p.dy > -margin && p.dx < screen.width + margin && p.dy < screen.height + margin;
 
   void _autoStep(double dt) {
     if (bump != null) return;
     _autoWait -= dt;
     if (_autoWait > 0 || rockets.isEmpty || images.length < colorCount) return;
+    if (tease) {
+      _teaseStep();
+      return;
+    }
     final free = rockets.where((r) => canFly(level.rows, level.cols, rockets, r)).toList();
     final blocked = rockets.where((r) => !canFly(level.rows, level.cols, rockets, r)).toList();
     // One mistake per level makes the Reel feel real.
@@ -211,6 +258,41 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     _autoWait = rockets.length > 30 ? 0.28 : 0.42;
   }
 
+  /// Slow, person-like play that never finishes the level.
+  void _teaseStep() {
+    if (_teaseDone) return;
+    final free = rockets.where((r) => canFly(level.rows, level.cols, rockets, r)).toList();
+    final blocked = rockets.where((r) => !canFly(level.rows, level.cols, rockets, r)).toList();
+    _teaseMoves++;
+    // Moves: 4 good ones, a bump, 2 good ones, a bump, then stop at 1 heart.
+    final bumpNow = (_teaseMoves == 5 || _teaseMoves == 8) && blocked.isNotEmpty;
+    if (_teaseMoves > 8 || hearts <= 1) {
+      _teaseDone = true;
+      _reelLog('tease_end');
+      _after(4.5, () {
+        if (renderMode && (demoOnly >= 0 || _demoIndex + 1 >= demoPlaylist.length)) {
+          _rec?.finish();
+          return;
+        }
+        if (mounted) _startDemo(_demoIndex + 1);
+      });
+      return;
+    }
+    if (bumpNow) {
+      // Pick a blocked rocket near the middle, like a real guess.
+      blocked.sort(
+        (a, b) => ((a.r - level.rows / 2).abs() + (a.c - level.cols / 2).abs()).compareTo((b.r - level.rows / 2).abs() + (b.c - level.cols / 2).abs()),
+      );
+      _tapRocket(blocked[fx.rnd.nextInt(min(3, blocked.length))]);
+      _autoWait = 2.6 + fx.rnd.nextDouble() * 0.8;
+      return;
+    }
+    if (free.isEmpty) return;
+    _tapRocket(free[fx.rnd.nextInt(free.length)]);
+    // Think between taps, sometimes longer.
+    _autoWait = 1.5 + fx.rnd.nextDouble() * 1.0 + (fx.rnd.nextInt(4) == 0 ? 1.2 : 0);
+  }
+
   void _onTapUp(TapUpDetails d) {
     if (won || lost || bump != null || images.length < colorCount) return;
     final p = d.localPosition - board.topLeft;
@@ -223,6 +305,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
 
   void _tapRocket(Rocket r) {
     final s = widget.services;
+    taps.add((centerOf(r), 0));
     if (removeMode) {
       removeMode = false;
       state.setRemoves(state.removes - 1);
@@ -310,10 +393,10 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   }
 
   int _count(_Tool t) => switch (t) {
-        _Tool.hint => state.hints,
-        _Tool.remove => state.removes,
-        _Tool.shuffle => state.shuffles,
-      };
+    _Tool.hint => state.hints,
+    _Tool.remove => state.removes,
+    _Tool.shuffle => state.shuffles,
+  };
 
   void _useTool(_Tool t) {
     if (won || lost || bump != null) return;
@@ -359,7 +442,13 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg, textAlign: TextAlign.center), duration: const Duration(seconds: 2), behavior: SnackBarBehavior.floating));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(msg, textAlign: TextAlign.center),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   @override
@@ -367,101 +456,140 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     final bg = state.backgroundData;
     final textColor = Colors.white;
     final k = MediaQuery.sizeOf(context).shortestSide >= 600 ? 1.5 : 1.0;
-    return Scaffold(
-      backgroundColor: Palette.deep,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(bg.image, fit: BoxFit.cover),
-          SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-                  child: Row(
-                    children: [
-                      RoundIconButton(
-                        key: const Key('back'),
-                        size: 48 * k,
-                        icon: Icons.home_rounded,
-                        onTap: () {
-                          widget.services.sfx.play('button');
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            OutlinedText('Level ${level.number}', size: 30 * k, color: textColor),
-                            const SizedBox(height: 2),
-                            OutlinedText(
-                              removeMode ? 'Tap a rocket to remove it' : 'Tap a rocket to fly it out',
-                              size: 14 * k,
-                              color: textColor.withValues(alpha: 0.92),
-                              weight: FontWeight.w600,
-                            ),
-                          ],
+    return RepaintBoundary(
+      key: _shotKey,
+      child: Scaffold(
+        backgroundColor: Palette.deep,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(bg.image, fit: BoxFit.cover),
+            SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                    child: Row(
+                      children: [
+                        RoundIconButton(
+                          key: const Key('back'),
+                          size: 48 * k,
+                          icon: Icons.home_rounded,
+                          onTap: () {
+                            widget.services.sfx.play('button');
+                            Navigator.of(context).pop();
+                          },
                         ),
-                      ),
-                      Hearts(count: hearts, size: 28 * k),
-                    ],
+                        Expanded(
+                          child: Column(
+                            children: [
+                              OutlinedText('Level ${level.number}', size: 30 * k, color: textColor),
+                              const SizedBox(height: 2),
+                              OutlinedText(
+                                removeMode ? 'Tap a rocket to remove it' : 'Tap a rocket to fly it out',
+                                size: 14 * k,
+                                color: textColor.withValues(alpha: 0.92),
+                                weight: FontWeight.w600,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Hearts(count: hearts, size: 28 * k),
+                      ],
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: LayoutBuilder(builder: (context, c) {
-                    screen = MediaQuery.sizeOf(context);
-                    final pad = c.maxWidth > 600 ? 40.0 : 16.0;
-                    final w = c.maxWidth - pad * 2, h = c.maxHeight - pad * 2;
-                    cell = min(min(w / level.cols, h / level.rows), 130.0);
-                    final bw = cell * level.cols, bh = cell * level.rows;
-                    board = Rect.fromLTWH((c.maxWidth - bw) / 2, (c.maxHeight - bh) / 2, bw, bh);
-                    return GestureDetector(
-                      key: const Key('board'),
-                      behavior: HitTestBehavior.opaque,
-                      onTapUp: _onTapUp,
-                      child: CustomPaint(
-                        size: Size(c.maxWidth, c.maxHeight),
-                        painter: _BoardPainter(this),
-                      ),
-                    );
-                  }),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      SizedBox(width: 86 * k, height: 96 * k, child: FittedBox(child: ToolButton(key: const Key('tool_hint'), icon: Icons.lightbulb_rounded, label: 'Hint', count: state.hints, onTap: () => _useTool(_Tool.hint)))),
-                      SizedBox(width: 86 * k, height: 96 * k, child: FittedBox(child: ToolButton(key: const Key('tool_remove'), icon: Icons.auto_fix_high_rounded, label: 'Remove', count: state.removes, active: removeMode, onTap: () => _useTool(_Tool.remove)))),
-                      SizedBox(width: 86 * k, height: 96 * k, child: FittedBox(child: ToolButton(key: const Key('tool_shuffle'), icon: Icons.shuffle_rounded, label: 'Shuffle', count: state.shuffles, onTap: () => _useTool(_Tool.shuffle)))),
-                    ],
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        screen = MediaQuery.sizeOf(context);
+                        final pad = c.maxWidth > 600 ? 40.0 : 16.0;
+                        final w = c.maxWidth - pad * 2, h = c.maxHeight - pad * 2;
+                        cell = min(min(w / level.cols, h / level.rows), 130.0);
+                        final bw = cell * level.cols, bh = cell * level.rows;
+                        board = Rect.fromLTWH((c.maxWidth - bw) / 2, (c.maxHeight - bh) / 2, bw, bh);
+                        return GestureDetector(
+                          key: const Key('board'),
+                          behavior: HitTestBehavior.opaque,
+                          onTapUp: _onTapUp,
+                          child: CustomPaint(size: Size(c.maxWidth, c.maxHeight), painter: _BoardPainter(this)),
+                        );
+                      },
+                    ),
                   ),
-                ),
-                BannerSlot(ads: widget.services.ads),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        SizedBox(
+                          width: 86 * k,
+                          height: 96 * k,
+                          child: FittedBox(
+                            child: ToolButton(
+                              key: const Key('tool_hint'),
+                              icon: Icons.lightbulb_rounded,
+                              label: 'Hint',
+                              count: state.hints,
+                              onTap: () => _useTool(_Tool.hint),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 86 * k,
+                          height: 96 * k,
+                          child: FittedBox(
+                            child: ToolButton(
+                              key: const Key('tool_remove'),
+                              icon: Icons.auto_fix_high_rounded,
+                              label: 'Remove',
+                              count: state.removes,
+                              active: removeMode,
+                              onTap: () => _useTool(_Tool.remove),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 86 * k,
+                          height: 96 * k,
+                          child: FittedBox(
+                            child: ToolButton(
+                              key: const Key('tool_shuffle'),
+                              icon: Icons.shuffle_rounded,
+                              label: 'Shuffle',
+                              count: state.shuffles,
+                              onTap: () => _useTool(_Tool.shuffle),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  BannerSlot(ads: widget.services.ads),
+                ],
+              ),
             ),
-          ),
-          if (_winShown)
-            ResultCard(
-              key: const Key('win_card'),
-              title: level.number >= levelCount ? 'You finished all levels!' : 'Level ${level.number} complete!',
-              subtitle: _bumpsInLevel == 0 ? 'Perfect, no bumps!' : 'Great flying!',
-              stars: hearts,
-              primary: level.number >= levelCount ? 'Play again' : 'Next level',
-              onPrimary: _next,
-            ),
-          if (lost)
-            ResultCard(
-              key: const Key('lose_card'),
-              title: 'Out of hearts',
-              subtitle: 'Rockets bumped 3 times. Try again?',
-              stars: 0,
-              primary: 'Try again',
-              onPrimary: _retry,
-              secondary: demoMode ? null : 'Watch video: +1 heart',
-              onSecondary: _extraHeart,
-            ),
-        ],
+            if (_winShown)
+              ResultCard(
+                key: const Key('win_card'),
+                title: level.number >= levelCount ? 'You finished all levels!' : 'Level ${level.number} complete!',
+                subtitle: _bumpsInLevel == 0 ? 'Perfect, no bumps!' : 'Great flying!',
+                stars: hearts,
+                primary: level.number >= levelCount ? 'Play again' : 'Next level',
+                onPrimary: _next,
+              ),
+            if (lost)
+              ResultCard(
+                key: const Key('lose_card'),
+                title: 'Out of hearts',
+                subtitle: 'Rockets bumped 3 times. Try again?',
+                stars: 0,
+                primary: 'Try again',
+                onPrimary: _retry,
+                secondary: demoMode ? null : 'Watch video: +1 heart',
+                onSecondary: _extraHeart,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -474,25 +602,36 @@ class _BoardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final b = g.board, cell = g.cell;
-    // Board panel: soft shadow, frosted fill, thick dark frame with a light inner line,
-    // so the board stands out on every background, light or dark.
+    // Board panel: soft shadow, tinted glass, thick frame with a thin inner line,
+    // so the board stands out on every background. Dark backgrounds get dark glass
+    // with a white frame; light backgrounds get white glass with a dark frame.
+    final dark = g.state.backgroundData.dark;
     final panel = RRect.fromRectAndRadius(b.inflate(cell * 0.14), Radius.circular(cell * 0.3));
     final frameW = max(4.0, cell * 0.07);
-    canvas.drawRRect(panel.shift(Offset(0, cell * 0.06)), Paint()
-      ..color = const Color(0x55000000)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
-    canvas.drawRRect(panel, Paint()..color = const Color(0x66FFFFFF));
-    canvas.drawRRect(panel, Paint()
-      ..color = const Color(0xFF2E2266)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = frameW);
-    canvas.drawRRect(panel.deflate(frameW * 0.9), Paint()
-      ..color = const Color(0xCCFFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = max(1.5, frameW * 0.35));
-    final cellPaint = Paint()..color = const Color(0x40FFFFFF);
+    canvas.drawRRect(
+      panel.shift(Offset(0, cell * 0.06)),
+      Paint()
+        ..color = const Color(0x55000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
+    canvas.drawRRect(panel, Paint()..color = dark ? const Color(0x8C140F38) : const Color(0x73FFFFFF));
+    canvas.drawRRect(
+      panel,
+      Paint()
+        ..color = dark ? const Color(0xE6FFFFFF) : const Color(0xFF2E2266)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = frameW,
+    );
+    canvas.drawRRect(
+      panel.deflate(frameW * 0.9),
+      Paint()
+        ..color = dark ? const Color(0x66A99BFF) : const Color(0xCCFFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = max(1.5, frameW * 0.35),
+    );
+    final cellPaint = Paint()..color = dark ? const Color(0x1FFFFFFF) : const Color(0x40FFFFFF);
     final cellLine = Paint()
-      ..color = const Color(0x332E2266)
+      ..color = dark ? const Color(0x26FFFFFF) : const Color(0x332E2266)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
     for (var r = 0; r < g.level.rows; r++) {
@@ -517,15 +656,23 @@ class _BoardPainter extends CustomPainter {
       }
       if (g.hintId == r.id) {
         final pulse = 0.5 + 0.5 * sin(g.time * 6);
-        canvas.drawCircle(center, cell * (0.5 + 0.06 * pulse), Paint()
-          ..color = Color.fromRGBO(255, 230, 90, 0.35 + 0.35 * pulse)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+        canvas.drawCircle(
+          center,
+          cell * (0.5 + 0.06 * pulse),
+          Paint()
+            ..color = Color.fromRGBO(255, 230, 90, 0.35 + 0.35 * pulse)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+        );
       }
       if (g.removeMode) {
-        canvas.drawCircle(center, cell * 0.46, Paint()
-          ..color = const Color(0x55FF5A7A)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3);
+        canvas.drawCircle(
+          center,
+          cell * 0.46,
+          Paint()
+            ..color = const Color(0x55FF5A7A)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3,
+        );
       }
       _rocket(canvas, r, center, cell);
     }
@@ -534,6 +681,17 @@ class _BoardPainter extends CustomPainter {
       paintEngineGlow(canvas, f.pos - v * cell * 0.4, cell);
     }
     g.fx.paint(canvas);
+    for (final t in g.taps) {
+      final k = t.$2 / 0.45;
+      canvas.drawCircle(
+        t.$1,
+        cell * (0.25 + 0.35 * k),
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.85 * (1 - k))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = cell * 0.07 * (1 - k) + 1,
+      );
+    }
     for (final f in g.flights) {
       _rocket(canvas, f.rocket, f.pos, cell);
     }

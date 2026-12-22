@@ -33,6 +33,10 @@ android {
             // Test APKs use the debug keys. The Play Store file (PLAY_BUNDLE=1) is
             // built unsigned and then signed with the private upload key.
             signingConfig = if (System.getenv("PLAY_BUNDLE") == "1") null else signingConfigs.getByName("debug")
+            // Keep all code. Code shrinking can remove parts the ads, billing and
+            // sound plugins need at start, which makes the game close on real phones.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
