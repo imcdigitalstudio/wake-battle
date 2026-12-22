@@ -4,7 +4,7 @@ Ready
 - files/LaunchAway-test.apk — install on your Android phone to play (rename to .apk if your phone saves it as .bin).
 - files/LaunchAway-play.aab — the Google Play file, signed with your upload key (the same key as Wake Battle, saved in wake-battle-keys).
 - icon_1024.png, play_icon_512.png, play_feature_graphic_1024x500.png
-- screenshots/ — 6 pictures each for iPhone 6.9", iPhone 6.5" and Android phone
+- screenshots/ — 6 pictures each for iPhone 6.9", iPhone 6.5", iPad 13" and Android phone
 - 1_store_text.md — name, descriptions, keywords, in-app product list with prices, data safety answers
 - 2_privacy_policy.md — privacy policy text
 - 3_reels_posts.md — caption to post with each Reel
