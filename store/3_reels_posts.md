@@ -23,3 +23,10 @@ Tips
 - Pin a comment: "Free on iPhone and Android. Search Pour Café."
 - If one Reel gets many views, post a "Part 2" that finishes the same level.
 - The Reels say the game is free on iPhone and Android, so post them after the game is live in both stores.
+
+## Story Reel: The impossible order
+
+File: pourcafe_story_impossible_order.mp4 (22 seconds, effect sounds only)
+
+Caption to post:
+A customer ordered 9 drinks in 1 minute. I had 2 empty cups. ☕⏱️ Could you do it? #pourcafe #satisfying #puzzlegame #cafe #boba #matcha #coffeetok #brainteaser #mobilegame #challenge
