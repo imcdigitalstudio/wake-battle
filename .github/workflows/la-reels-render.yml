@@ -1,6 +1,9 @@
 name: Launch Away - Reels frame recorder
 
 on:
+  push:
+    branches: [launch-away]
+    paths: ['tool/render.trigger']
   workflow_dispatch:
 
 permissions:
