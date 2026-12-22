@@ -50,10 +50,12 @@ jobs:
         with:
           path: all
           merge-multiple: true
-      - name: Put the recordings on the Releases page
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Save the recordings to the la-tease branch
         run: |
-          ls -la all
-          cd all && zip -q ../tease.zip * && cd ..
-          gh release create "launch-away-tease-${{ github.run_number }}" tease.zip --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Launch Away Reel recordings ${{ github.run_number }}" --notes "Frame-by-frame gameplay for Reels." --prerelease --latest=false
+          cd all
+          git init -q -b la-tease
+          git config user.name "test-bot"
+          git config user.email "test-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Reel recordings for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" la-tease
