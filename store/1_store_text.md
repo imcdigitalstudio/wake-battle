@@ -33,6 +33,10 @@ FUN TWISTS
 MORE TO ENJOY
 • 1,000 levels in 10 cosy cafés.
 • A new daily puzzle every day.
+• Hard levels pay double coins.
+• Win 3 levels in a row for a free hint.
+• Serve 100 drinks in a week to open a prize box.
+• No lives and no waiting. Play as long as you like.
 • Collect 10 cute cup styles.
 • Undo, Hint and Add cup when you get stuck.
 • No timer. Play at your own pace.

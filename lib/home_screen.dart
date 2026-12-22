@@ -40,6 +40,57 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
+  /// The weekly drink goal: serve drinks all week, then open the prize box.
+  Widget _weekly(double k) {
+    final st = s.state;
+    final served = min(st.weekServed, Coins.weeklyGoal);
+    final ready = st.weekReady;
+    final done = st.weekClaimed;
+    return Container(
+      key: const Key('weekly'),
+      width: 300 * k,
+      padding: EdgeInsets.fromLTRB(14 * k, 10 * k, 14 * k, 12 * k),
+      decoration: BoxDecoration(
+        color: const Color(0xE6FFF6EA),
+        borderRadius: BorderRadius.circular(18 * k),
+        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 10, offset: Offset(0, 4))],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(done ? Icons.check_circle_rounded : Icons.card_giftcard_rounded, color: Palette.brown, size: 22 * k),
+              SizedBox(width: 8 * k),
+              Expanded(
+                child: Text(
+                  done ? 'Weekly prize opened! New goal on Monday.' : 'Weekly goal: serve ${Coins.weeklyGoal} drinks',
+                  style: TextStyle(fontSize: 14 * k, fontWeight: FontWeight.w900, color: Palette.deep),
+                ),
+              ),
+              if (!done) Text('$served / ${Coins.weeklyGoal}', key: const Key('weekly_count'), style: TextStyle(fontSize: 13 * k, fontWeight: FontWeight.w800, color: Palette.brown)),
+            ],
+          ),
+          if (!done) ...[
+            SizedBox(height: 8 * k),
+            if (ready)
+              BigButton(key: const Key('open_prize'), scale: k * 0.85, width: 240, text: 'Open prize  +${Coins.weeklyPrize}', icon: Icons.redeem_rounded, color: Palette.green, onTap: _claimWeekly)
+            else
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8 * k),
+                child: LinearProgressIndicator(value: served / Coins.weeklyGoal, minHeight: 10 * k, color: const Color(0xFFE09A2B), backgroundColor: const Color(0x33000000)),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _claimWeekly() async {
+    final got = await s.state.claimWeekly();
+    if (got > 0) s.sfx.play('coin');
+  }
+
   Future<void> _play([int? n]) async {
     s.sfx.play('button');
     await Navigator.of(context).push(
@@ -159,6 +210,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           PictureButton(key: const Key('shop'), image: 'assets/ui/btn-shop.png', size: 66 * k, label: 'Shop', onTap: _shop),
                         ],
                       ),
+                      SizedBox(height: 14 * k),
+                      _weekly(k),
                       const Spacer(),
                       const OutlinedText('by IMC DIGITAL STUDIO', size: 12, weight: FontWeight.w600),
                       const SizedBox(height: 10),

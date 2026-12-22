@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,6 +28,16 @@ class GameState extends ChangeNotifier {
   int get wins => _p.getInt('wins') ?? 0;
   bool get tutorialDone => _p.getBool('tutorialDone') ?? false;
   String? get dailyDone => _p.getString('dailyDone');
+  int get streak => _p.getInt('streak') ?? 0;
+  int get freeHints => _p.getInt('freeHints') ?? 0;
+
+  /// The week number, counted from a Monday, so the weekly goal starts again each Monday.
+  static int weekOf(DateTime d) => DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(2024, 1, 1)).inDays ~/ 7;
+  int get _week => weekOf(DateTime.now());
+  int get weekServed => (_p.getInt('week') ?? -1) == _week ? (_p.getInt('weekServed') ?? 0) : 0;
+  bool get weekClaimed => (_p.getInt('weekClaimed') ?? -1) == _week;
+  bool get weekReady => !weekClaimed && weekServed >= Coins.weeklyGoal;
+
   Set<String> get owned => (_p.getStringList('owned') ?? const []).toSet();
 
   CupStyle get cupData => cupStyles.firstWhere((c) => c.id == cup, orElse: () => cupStyles.first);
@@ -39,10 +51,37 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> finishLevel(int n) async {
+  /// Saves a won level. Returns true when this win earned a free hint.
+  Future<bool> finishLevel(int n) async {
     await _p.setInt('wins', wins + 1);
+    final s = streak + 1;
+    await _p.setInt('streak', s);
+    final gift = s % Coins.streakForHint == 0;
+    if (gift) await _p.setInt('freeHints', freeHints + 1);
     if (n > best) await _p.setInt('best', n);
     await _set(_p.setInt('level', (n + 1).clamp(1, levelCount)));
+    return gift;
+  }
+
+  /// The win streak ends when a level is restarted or left before it is won.
+  Future<void> endStreak() async {
+    if (streak == 0) return;
+    await _set(_p.setInt('streak', 0));
+  }
+
+  Future<void> useFreeHint() => _set(_p.setInt('freeHints', max(0, freeHints - 1)));
+
+  Future<void> addServed(int n) async {
+    await _p.setInt('weekServed', weekServed + n);
+    await _set(_p.setInt('week', _week));
+  }
+
+  /// Opens the weekly prize box. Returns the coins won, or 0.
+  Future<int> claimWeekly() async {
+    if (!weekReady) return 0;
+    await _p.setInt('weekClaimed', _week);
+    await addCoins(Coins.weeklyPrize);
+    return Coins.weeklyPrize;
   }
 
   Future<void> finishDaily(DateTime now) async {

@@ -91,11 +91,15 @@ World worldFor(int level) => worlds[((level - 1) ~/ 100).clamp(0, worlds.length 
 class Coins {
   static const start = 300;
   static const win = 25;
+  static const hardWin = 50; // double coins on hard levels
+  static const weeklyPrize = 500;
   static const daily = 100;
   static const undo = 50;
   static const hint = 100;
   static const extraCup = 200;
   static const freeUndosPerLevel = 3;
+  static const streakForHint = 3; // win this many in a row for a free hint
+  static const weeklyGoal = 100; // drinks to serve in a week
 }
 
 class Palette {

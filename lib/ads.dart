@@ -24,6 +24,7 @@ class Ads {
   InterstitialAd? _inter;
   RewardedAd? _reward;
   DateTime _lastInter = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastReward = DateTime.fromMillisecondsSinceEpoch(0);
 
   bool get enabled => _ready;
 
@@ -79,7 +80,10 @@ class Ads {
   /// every 90 seconds. Calls [then] when the player can go on.
   void afterWin(int level, VoidCallback then) {
     final ad = _inter;
-    final due = level >= 6 && state.wins % 3 == 0 && DateTime.now().difference(_lastInter).inSeconds > 90;
+    // Fair ads: never during a level, only every 3rd win from level 6, at least 2 minutes apart,
+    // and not right after the player chose to watch a video.
+    final now = DateTime.now();
+    final due = level >= 6 && state.wins % 3 == 0 && now.difference(_lastInter).inSeconds > 120 && now.difference(_lastReward).inSeconds > 120;
     if (!_ready || state.noAds || ad == null || !due) {
       then();
       return;
@@ -109,6 +113,7 @@ class Ads {
     final ad = _reward;
     if (!_ready || ad == null) return false;
     _reward = null;
+    _lastReward = DateTime.now();
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdDismissedFullScreenContent: (a) {
         a.dispose();

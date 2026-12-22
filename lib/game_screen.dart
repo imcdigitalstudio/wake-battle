@@ -52,6 +52,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   final undo = <_Snap>[];
   int freeUndos = Coins.freeUndosPerLevel;
   int helpers = 0;
+  bool streakGift = false; // this win gave a free hint
   bool extraUsed = false;
   int? selected;
   _Pour? pour;
@@ -139,7 +140,11 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
       t = 'Mystery drinks! A "?" layer shows its drink when the layer above it is poured out.';
       st.setTipSeen('hidden');
     }
-    if (t != null) setState(() => tip = t);
+    if (t != null) {
+      setState(() => tip = t);
+    } else if (!widget.daily && isHardLevel(lv.number)) {
+      setState(() => _say('Hard level! Win it for double coins.'));
+    }
   }
 
   @override
@@ -157,6 +162,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    if (!widget.daily && !won && undo.isNotEmpty) st.endStreak();
     st.removeListener(_changed);
     _ticker.dispose();
     super.dispose();
@@ -307,6 +313,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     // Hidden layers show once they are on top.
     hidden[p.from] = min(hidden[p.from], max(0, board.cups[p.from].length - 1));
     if (p.served.isNotEmpty) {
+      st.addServed(p.served.length);
       serveAnim[p.to] = 0;
       s.sfx.play('serve');
       s.sfx.buzz(strong: true);
@@ -347,12 +354,12 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     if (!mounted) return;
     s.sfx.play('win');
     stars = helpers == 0 ? 3 : (helpers <= 2 ? 2 : 1);
-    earned = widget.daily ? Coins.daily : Coins.win;
+    earned = widget.daily ? Coins.daily : (isHardLevel(widget.levelNumber) ? Coins.hardWin : Coins.win);
     await st.addCoins(earned);
     if (widget.daily) {
       await st.finishDaily(DateTime.now());
     } else {
-      await st.finishLevel(widget.levelNumber);
+      streakGift = await st.finishLevel(widget.levelNumber);
     }
     if (mounted) setState(() => showWin = true);
   }
@@ -453,7 +460,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
       setState(() => _say('No way to finish from here. Tap Undo to go back.'));
       return;
     }
-    _pay(Coins.hint, 'a Hint', () {
+    void show() {
       helpers++;
       setState(() {
         selected = null;
@@ -461,7 +468,14 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
         hintT = 0;
       });
       _kick();
-    });
+    }
+
+    if (st.freeHints > 0) {
+      st.useFreeHint();
+      show();
+      return;
+    }
+    _pay(Coins.hint, 'a Hint', show);
   }
 
   void _extraCup() {
@@ -489,6 +503,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
 
   void _restart() {
     s.sfx.play('button');
+    if (!widget.daily && undo.isNotEmpty) st.endStreak();
     setState(_reset);
     _kick();
   }
@@ -622,7 +637,16 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
             child: Column(
               children: [
                 OutlinedText(widget.daily ? 'Daily Puzzle' : 'Level ${widget.levelNumber}', size: 24 * k, weight: FontWeight.w900),
-                OutlinedText(widget.daily ? 'A new puzzle every day' : world.name, size: 13 * k, weight: FontWeight.w700),
+                if (!widget.daily && isHardLevel(widget.levelNumber))
+                  Container(
+                    key: const Key('hard_tag'),
+                    margin: EdgeInsets.only(top: 2 * k),
+                    padding: EdgeInsets.symmetric(horizontal: 10 * k, vertical: 2 * k),
+                    decoration: BoxDecoration(color: const Color(0xFFD63B3B), borderRadius: BorderRadius.circular(20 * k)),
+                    child: Text('HARD  ·  2x coins', style: TextStyle(color: Colors.white, fontSize: 12 * k, fontWeight: FontWeight.w900)),
+                  )
+                else
+                  OutlinedText(widget.daily ? 'A new puzzle every day' : world.name, size: 13 * k, weight: FontWeight.w700),
               ],
             ),
           ),
@@ -646,7 +670,15 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
           badgeIcon: freeUndos > 0 ? null : _costBadge(Coins.undo, size),
           onTap: _undo,
         ),
-        PictureButton(key: const Key('hint'), image: 'assets/ui/btn-hint.png', size: size, label: 'Hint', badgeIcon: _costBadge(Coins.hint, size), onTap: _hint),
+        PictureButton(
+          key: const Key('hint'),
+          image: 'assets/ui/btn-hint.png',
+          size: size,
+          label: st.freeHints > 0 ? 'Free hint' : 'Hint',
+          badge: st.freeHints > 0 ? '${st.freeHints}' : null,
+          badgeIcon: st.freeHints > 0 ? null : _costBadge(Coins.hint, size),
+          onTap: _hint,
+        ),
         PictureButton(
           key: const Key('extra'),
           image: 'assets/ui/btn-add-cup.png',
@@ -1025,6 +1057,15 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                 ),
               ],
             ),
+            if (!widget.daily && st.streak >= 2) ...[
+              const SizedBox(height: 8),
+              Text(
+                streakGift ? 'Win streak ${st.streak}! You got a free hint.' : 'Win streak ${st.streak}. Win ${Coins.streakForHint - st.streak % Coins.streakForHint} more for a free hint.',
+                key: const Key('streak'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFFD9611E)),
+              ),
+            ],
             const SizedBox(height: 18),
             BigButton(key: const Key('next'), text: widget.daily || last ? 'Back to the café' : 'Next level', icon: Icons.arrow_forward_rounded, onTap: _next),
             if (!doubled && s.ads.hasReward) ...[

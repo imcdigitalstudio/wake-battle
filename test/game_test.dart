@@ -166,4 +166,62 @@ void main() {
     expect(find.text('Sound'), findsOneWidget);
     t.view.reset();
   });
+
+  testWidgets('hard levels show a tag and pay double coins', (t) async {
+    final s = await _services({'tutorialDone': true, 'tip_hidden': true, 'tip_frozen': true, 'tip_locked': true});
+    await _open(t, s, 20);
+    expect(find.byKey(const Key('hard_tag')), findsOneWidget);
+    await _playSolution(t, buildLevel(20));
+    await _wait(t, 1500);
+    expect(find.byKey(const Key('win_card')), findsOneWidget);
+    expect(s.state.coins, Coins.start + Coins.hardWin);
+    expect(s.state.weekServed, buildLevel(20).colors);
+    t.view.reset();
+  });
+
+  testWidgets('a third win in a row gives a free hint, and restarting ends the streak', (t) async {
+    final s = await _services({'tutorialDone': true, 'streak': 2});
+    await _open(t, s, 3);
+    await _playSolution(t, buildLevel(3));
+    await _wait(t, 1500);
+    expect(s.state.streak, 3);
+    expect(s.state.freeHints, 1);
+    expect(find.byKey(const Key('streak')), findsOneWidget);
+    // Next level: a free hint costs no coins.
+    final coins = s.state.coins;
+    await t.pumpWidget(PourCafeApp(services: s, home: GameScreen(key: const ValueKey('l4'), services: s, levelNumber: 4)));
+    await _wait(t, 300);
+    expect(find.text('Free hint'), findsOneWidget);
+    await t.tap(find.byKey(const Key('hint')));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+    await _wait(t, 600);
+    expect(s.state.freeHints, 0);
+    expect(s.state.coins, coins);
+    // Make a move, then restart: the streak ends.
+    final m = solve(Board.start(buildLevel(4).cups, buildLevel(4).special), nodeLimit: 120000)!.first;
+    await t.tap(find.byKey(ValueKey('cup_${m.from}')));
+    await t.pump(const Duration(milliseconds: 200));
+    await t.tap(find.byKey(ValueKey('cup_${m.to}')));
+    await _wait(t, 1100);
+    await t.tap(find.byKey(const Key('restart')));
+    await _wait(t, 300);
+    expect(s.state.streak, 0);
+    t.view.reset();
+  });
+
+  testWidgets('weekly goal prize opens once the goal is met', (t) async {
+    final week = GameState.weekOf(DateTime.now());
+    final s = await _services({'tutorialDone': true, 'week': week, 'weekServed': Coins.weeklyGoal});
+    t.view.physicalSize = const Size(390, 844) * 3;
+    t.view.devicePixelRatio = 3;
+    await t.pumpWidget(PourCafeApp(services: s));
+    await _wait(t, 600);
+    expect(find.byKey(const Key('open_prize')), findsOneWidget);
+    await t.tap(find.byKey(const Key('open_prize')));
+    await _wait(t, 300);
+    expect(s.state.coins, Coins.start + Coins.weeklyPrize);
+    expect(find.byKey(const Key('open_prize')), findsNothing);
+    expect(t.takeException(), isNull);
+    t.view.reset();
+  });
 }

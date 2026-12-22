@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:collection';
 
 /// How many layers fit in one cup.
@@ -88,6 +89,9 @@ class Recipe {
   final int minMoves;
 }
 
+/// Every 10th level from 20 is a hard level, worth double coins.
+bool isHardLevel(int n) => n >= 20 && n % 10 == 0;
+
 Recipe recipeFor(int n) {
   if (n == 1) return const Recipe(2, 1);
   if (n == 2) return const Recipe(3, 2);
@@ -114,7 +118,13 @@ Recipe recipeFor(int n) {
   var frozen = 0;
   if (n == 25 || (n > 25 && n % 4 == 1)) frozen = n >= 200 ? 2 : 1;
   final locked = n == 40 || (n > 40 && n % 5 == 3);
-  final minMoves = n < 10 ? 0 : (n < 60 ? colors + 2 : colors * 2);
+  var minMoves = n < 10 ? 0 : (n < 60 ? colors + 2 : colors * 2);
+  if (isHardLevel(n)) {
+    // One more drink, more mystery layers and a longer solution.
+    colors = (colors + 1).clamp(4, 9);
+    if (n >= 50) hidden = max(hidden, 0.5);
+    minMoves = colors * 2 + 2;
+  }
   return Recipe(colors, 2, hidden: hidden, frozen: frozen, locked: locked, minMoves: minMoves);
 }
 
