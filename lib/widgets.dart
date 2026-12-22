@@ -180,7 +180,8 @@ class ResultCard extends StatelessWidget {
           tween: Tween(begin: 0.7, end: 1),
           duration: const Duration(milliseconds: 350),
           curve: Curves.easeOutBack,
-          builder: (_, s, child) => Transform.scale(scale: s, child: child),
+          // Bigger on tablets, like the rest of the screen.
+          builder: (context, s, child) => Transform.scale(scale: s * (MediaQuery.sizeOf(context).shortestSide >= 600 ? 1.5 : 1.0), child: child),
           child: Container(
             width: 320,
             padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
