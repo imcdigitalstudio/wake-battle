@@ -53,6 +53,20 @@ class GameState extends ChangeNotifier {
   Future<void> setHints(int v) => _set(_p.setInt('hints', v.clamp(0, 99)));
   Future<void> setShuffles(int v) => _set(_p.setInt('shuffles', v.clamp(0, 99)));
   Future<void> setRemoves(int v) => _set(_p.setInt('removes', v.clamp(0, 99)));
+  /// Daily gift: 1 Hint and 1 Shuffle once a day, from the second day on.
+  /// Returns true when today's gift was just given.
+  Future<bool> takeDailyGift(DateTime now) async {
+    if (demoMode) return false;
+    final today = '${now.year}-${now.month}-${now.day}';
+    final last = _p.getString('giftDay');
+    if (last == today) return false;
+    await _p.setString('giftDay', today);
+    if (last == null) return false; // first day: the starter items are the gift
+    await _p.setInt('hints', (hints + 1).clamp(0, 99));
+    await _set(_p.setInt('shuffles', (shuffles + 1).clamp(0, 99)));
+    return true;
+  }
+
   Future<void> setTutorialDone() => _set(_p.setBool('tutorialDone', true));
 
   Future<void> grant(String productId) async {

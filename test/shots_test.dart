@@ -54,10 +54,15 @@ void main() {
       t.view.physicalSize = size;
       t.view.devicePixelRatio = tag == 'tablet' ? 2 : 3;
       addTearDown(t.view.reset);
-      SharedPreferences.setMockInitialValues({'level': int.parse(Platform.environment['SHOT_LEVEL'] ?? '60'), 'tutorialDone': true, 'bg': Platform.environment['SHOT_BG'] ?? backgrounds.first.id, 'skin': Platform.environment['SHOT_SKIN'] ?? rocketSkins.first.id});
+      SharedPreferences.setMockInitialValues({'level': int.parse(Platform.environment['SHOT_LEVEL'] ?? '60'), 'tutorialDone': true, 'bg': Platform.environment['SHOT_BG'] ?? backgrounds.first.id, 'skin': Platform.environment['SHOT_SKIN'] ?? rocketSkins.first.id, if (Platform.environment['SHOT_GIFT'] != null) 'giftDay': '2000-1-1'});
       final s = Services(await GameState.load());
       await t.pumpWidget(RepaintBoundary(key: shotKey, child: LaunchAwayApp(services: s)));
       await settle(t);
+      if (Platform.environment['SHOT_GIFT'] != null) {
+        await shot(t, '${tag}_0_gift');
+        await t.tap(find.byKey(const Key('gift_collect')));
+        await settle(t);
+      }
       await shot(t, '${tag}_1_home');
       await t.tap(find.byKey(const Key('play')));
       await settle(t, 2500);

@@ -26,6 +26,50 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     s.state.addListener(_changed);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _dailyGift());
+  }
+
+  Future<void> _dailyGift() async {
+    final got = await s.state.takeDailyGift(DateTime.now());
+    if (!got || !mounted) return;
+    final k = MediaQuery.sizeOf(context).shortestSide >= 600 ? 1.5 : 1.0;
+    s.sfx.play('win', volume: 0.6);
+    await showDialog<void>(
+      context: context,
+      barrierColor: const Color(0x99140F38),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: EdgeInsets.symmetric(horizontal: max(24.0, (MediaQuery.sizeOf(ctx).width - 340 * k) / 2)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28 * k)),
+        child: SizedBox(width: 340 * k, child: FittedBox(child: SizedBox(width: 340, child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.card_giftcard_rounded, size: 64, color: Palette.gold),
+              const SizedBox(height: 8),
+              const Text('Daily gift!', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Palette.deep)),
+              const SizedBox(height: 14),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _GiftItem(icon: Icons.lightbulb_rounded, text: '+1 Hint'),
+                  SizedBox(width: 18),
+                  _GiftItem(icon: Icons.shuffle_rounded, text: '+1 Shuffle'),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const Text('Come back tomorrow for another gift.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF6B6490))),
+              const SizedBox(height: 18),
+              BigButton(key: const Key('gift_collect'), text: 'Collect', width: 220, onTap: () {
+                s.sfx.play('button');
+                Navigator.of(ctx).pop();
+              }),
+            ],
+          ),
+        )))),
+      ),
+    );
   }
 
   void _changed() {
@@ -207,4 +251,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       ),
     );
   }
+}
+
+class _GiftItem extends StatelessWidget {
+  const _GiftItem({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(color: const Color(0xFFF1EEFF), borderRadius: BorderRadius.circular(18)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: Palette.deep, size: 24),
+          const SizedBox(width: 6),
+          Text(text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Palette.deep)),
+        ]),
+      );
 }
