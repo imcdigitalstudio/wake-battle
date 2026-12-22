@@ -14,13 +14,15 @@ import 'shots_test.dart' show loadFonts, settle, shot, shotKey;
 
 /// Pictures of the game playing itself, for store screenshots.
 /// flutter test --tags shots --run-skipped test/store_play_test.dart
-///   --dart-define=DEMO=true --dart-define=AUTOPLAY=true --dart-define=START_LEVEL=1 --dart-define=DEMO_ONLY=<i>
-/// Saves build/play/f<tenths>.png every 0.1 s.
+///   --dart-define=DEMO=true --dart-define=AUTOPLAY=true --dart-define=START_LEVEL=1 --dart-define=DEMO_ONLY=N
+/// Saves a picture in build/play/ every 0.1 s.
 void main() {
   testWidgets('play', (t) async {
     await t.runAsync(loadFonts);
-    t.view.physicalSize = const Size(1320, 2868);
-    t.view.devicePixelRatio = 3;
+    final w = double.parse(Platform.environment['PLAY_W'] ?? '1320');
+    final h = double.parse(Platform.environment['PLAY_H'] ?? '2868');
+    t.view.physicalSize = Size(w, h);
+    t.view.devicePixelRatio = double.parse(Platform.environment['PLAY_DPR'] ?? '3');
     addTearDown(t.view.reset);
     SharedPreferences.setMockInitialValues({'tutorialDone': true});
     final s = Services(await GameState.load());
