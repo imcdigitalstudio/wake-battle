@@ -1,0 +1,12 @@
+(com.imcdigitalstudio.launch_away:5897): dbind-WARNING **: 02:23:11.803: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+REEL 67 start 5 350 50
+REEL 3600 fly
+REEL 5633 fly
+REEL 7333 fly
+REEL 9300 fly
+REEL 11633 bump
+REEL 14967 fly
+REEL 16733 fly
+REEL 20233 bump
+REEL 23600 tease_end
