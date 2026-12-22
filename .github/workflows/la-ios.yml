@@ -35,7 +35,10 @@ jobs:
             [ -z "$UDID" ] && echo "no $NAME simulator" && continue
             xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
             xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
-            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart --dart-define=SHOT_PREFIX=ios_$NAME -d "$UDID" 2>&1 | tee phone-test/ios_${NAME}_log.txt
+            # Stop after 25 minutes if it hangs, and keep a picture of the screen.
+            perl -e 'alarm shift; exec @ARGV' 1500 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart --dart-define=SHOT_PREFIX=ios_$NAME -d "$UDID" 2>&1 | tee phone-test/ios_${NAME}_log.txt || true
+            xcrun simctl io "$UDID" screenshot phone-test/ios_${NAME}_last_screen.png || true
+            xcrun simctl spawn "$UDID" log show --last 5m --predicate 'process CONTAINS "Runner"' 2>/dev/null | tail -300 > phone-test/ios_${NAME}_syslog.txt || true
             xcrun simctl shutdown "$UDID" || true
           done
           echo "===== IOS RESULT ====="
