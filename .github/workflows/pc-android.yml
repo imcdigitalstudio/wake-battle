@@ -69,6 +69,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Play the game on an Android ${{ matrix.name }}
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -89,3 +90,5 @@ jobs:
         run: |
           cat phone-test/release_open.txt || true
           grep -E "All tests passed|Some tests failed|EXCEPTION" phone-test/*_log.txt | head -40 || true
+          # Fail the job when the game test did not pass, so a red mark means a real problem.
+          grep -q "All tests passed" phone-test/android_*_log.txt

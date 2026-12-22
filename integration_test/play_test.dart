@@ -17,17 +17,28 @@ Future<void> _wait(WidgetTester t, int ms) async {
   }
 }
 
+/// Waits until [f] shows, for slow phones and emulators.
+Future<void> _until(WidgetTester t, Finder f, {int ms = 20000}) async {
+  final end = DateTime.now().add(Duration(milliseconds: ms));
+  while (f.evaluate().isEmpty && DateTime.now().isBefore(end)) {
+    await _wait(t, 100);
+  }
+}
+
 Future<void> _play(WidgetTester t, int n) async {
+  await _until(t, find.byKey(const ValueKey('cup_0')));
+  await _wait(t, 500);
   final state = t.state(find.byType(GameScreen)) as dynamic;
   final b = (state.board as Board).copy();
   final moves = solve(b, nodeLimit: 120000)!;
   for (final m in moves) {
+    await _until(t, find.byKey(ValueKey('cup_${m.from}')));
     await t.tap(find.byKey(ValueKey('cup_${m.from}')));
     await _wait(t, 250);
     await t.tap(find.byKey(ValueKey('cup_${m.to}')));
     await _wait(t, 1300);
   }
-  await _wait(t, 2000);
+  await _until(t, find.byKey(const Key('win_card')));
   expect(find.byKey(const Key('win_card')), findsOneWidget, reason: 'level $n won');
 }
 
@@ -38,7 +49,7 @@ void main() {
     final s = Services(await GameState.load());
     await t.pumpWidget(PourCafeApp(services: s));
     await s.sfx.init();
-    await _wait(t, 1500);
+    await _until(t, find.text('Play  Level 1'));
     expect(find.text('Play  Level 1'), findsOneWidget);
     await t.tap(find.byKey(const Key('play')));
     await _wait(t, 1500);
@@ -51,6 +62,7 @@ void main() {
     await _wait(t, 2000);
     await t.tap(find.byKey(const Key('back')));
     await _wait(t, 1200);
+    await _until(t, find.byKey(const Key('shop')));
     await t.tap(find.byKey(const Key('shop')));
     await _wait(t, 1200);
     expect(find.text('Everything + No ads'), findsOneWidget);

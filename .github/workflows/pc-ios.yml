@@ -18,6 +18,7 @@ jobs:
       - name: Build the iPhone app (not signed yet)
         run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
       - name: Play the game on an iPhone and an iPad
+        timeout-minutes: 50
         run: |
           xcrun simctl list devices available > devices.txt
           IPHONE=$(grep -E "iPhone 1[5-7] Pro Max \(" devices.txt | tail -1 | grep -oE "[0-9A-F-]{36}")
@@ -30,3 +31,4 @@ jobs:
             xcrun simctl shutdown "$UDID" || true
           done
           grep -E "All tests passed|Some tests failed|EXCEPTION" ios_*_log.txt
+          for f in ios_*_log.txt; do grep -q "All tests passed" "$f" || { echo "FAILED: $f"; exit 1; }; done
