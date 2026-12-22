@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -580,21 +579,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // The café picture, soft and a little darker, so the glass cups stand out like in a real photo.
-          ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 3.5, sigmaY: 3.5, tileMode: TileMode.clamp),
-            child: Image.asset(world.image, fit: BoxFit.cover),
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x801E0F06), Color(0x261E0F06), Color(0x401E0F06), Color(0xA61E0F06)],
-                stops: [0, 0.3, 0.7, 1],
-              ),
-            ),
-          ),
+          CustomPaint(painter: _Backdrop(world.number)),
           SafeArea(
             child: Column(
               children: [
@@ -726,7 +711,8 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     final dx = shake > 0 ? sin(shake * 60) * 6 * (shake / 0.35) : 0.0;
     final lift = lifted ? -r.height * 0.16 : 0.0;
     final hintOn = hint != null && (hint!.from == i || hint!.to == i);
-    final servedCup = board.isServedCup(i);
+    // A cup turns into a finished drink only once the last pour has landed in it.
+    final servedCup = board.isServedCup(i) && !(pour != null && pour!.to == i && !pour!.landed);
     final sp = board.special[i] ?? (meltAnim.containsKey(i) || unlockAnim.containsKey(i) ? level!.special[i] : null);
     Widget cup;
     if (servedCup) {
@@ -1269,4 +1255,71 @@ class _ShelfPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ShelfPainter old) => old.k != k;
+}
+
+/// The game's background: a clean, warm café glow with soft lights, in each world's colours.
+class _Backdrop extends CustomPainter {
+  _Backdrop(this.world);
+  final int world;
+
+  // Top, middle and bottom colours, and the colour of the soft lights.
+  static const _palettes = <int, List<Color>>{
+    1: [Color(0xFF3A2216), Color(0xFF8A5A36), Color(0xFF2A170D), Color(0xFFFFD79A)],
+    2: [Color(0xFF16332A), Color(0xFF4F7F4A), Color(0xFF0F2219), Color(0xFFE6F7B0)],
+    3: [Color(0xFF3A1B33), Color(0xFF8A4E6F), Color(0xFF26101F), Color(0xFFFFC7DD)],
+    4: [Color(0xFF0E3A4A), Color(0xFF3F8FA0), Color(0xFF0A2632), Color(0xFFFFF1B8)],
+    5: [Color(0xFF141533), Color(0xFF3D3070), Color(0xFF0B0B1E), Color(0xFFFFD38A)],
+    6: [Color(0xFF1A2C45), Color(0xFF5E7FA8), Color(0xFF101C2E), Color(0xFFE8F4FF)],
+    7: [Color(0xFF1E3A1E), Color(0xFF6A8F4A), Color(0xFF122412), Color(0xFFFFF3B0)],
+    8: [Color(0xFF24140B), Color(0xFF6B4026), Color(0xFF150A05), Color(0xFFFFB866)],
+    9: [Color(0xFF3F1C2E), Color(0xFFB0607E), Color(0xFF2A111E), Color(0xFFFFE0EC)],
+    10: [Color(0xFF3F1F0E), Color(0xFFC0682E), Color(0xFF2A1207), Color(0xFFFFE6A8)],
+  };
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = _palettes[world] ?? _palettes[1]!;
+    final all = Offset.zero & size;
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c[0], c[1], c[2]], stops: const [0, 0.5, 1]).createShader(all),
+    );
+    // A warm glow behind the cups.
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0, -0.15),
+          radius: 0.75,
+          colors: [c[3].withValues(alpha: 0.28), c[3].withValues(alpha: 0.0)],
+        ).createShader(all),
+    );
+    // Soft out-of-focus café lights.
+    final r = Random(world * 97 + 11);
+    for (var k = 0; k < 18; k++) {
+      final rad = size.shortestSide * (0.03 + r.nextDouble() * 0.07);
+      final pos = Offset(size.width * r.nextDouble(), size.height * (0.04 + r.nextDouble() * 0.92));
+      canvas.drawCircle(
+        pos,
+        rad,
+        Paint()
+          ..color = c[3].withValues(alpha: 0.05 + r.nextDouble() * 0.1)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, rad * 0.35),
+      );
+    }
+    // Darker edges, like a photo.
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = RadialGradient(
+          radius: 1.05,
+          colors: [Colors.black.withValues(alpha: 0), Colors.black.withValues(alpha: 0.38)],
+          stops: const [0.6, 1],
+        ).createShader(all),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _Backdrop old) => old.world != world;
 }
