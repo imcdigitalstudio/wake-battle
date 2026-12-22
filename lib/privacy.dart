@@ -30,11 +30,11 @@ class PrivacyScreen extends StatelessWidget {
   const PrivacyScreen({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Palette.cream,
-        appBar: AppBar(backgroundColor: Palette.brown, foregroundColor: Colors.white, title: const Text('Privacy policy')),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: SelectableText(privacyText, style: const TextStyle(fontSize: 16, height: 1.45, color: Palette.deep)),
-        ),
-      );
+    backgroundColor: Palette.cream,
+    appBar: AppBar(backgroundColor: Palette.brown, foregroundColor: Colors.white, title: const Text('Privacy policy')),
+    body: SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: SelectableText(privacyText, style: const TextStyle(fontSize: 16, height: 1.45, color: Palette.deep)),
+    ),
+  );
 }

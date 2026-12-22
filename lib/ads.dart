@@ -33,9 +33,7 @@ class Ads {
       await _consent();
       await MobileAds.instance.initialize();
       // Only family-safe ads (rated G).
-      await MobileAds.instance.updateRequestConfiguration(
-        RequestConfiguration(maxAdContentRating: MaxAdContentRating.g),
-      );
+      await MobileAds.instance.updateRequestConfiguration(RequestConfiguration(maxAdContentRating: MaxAdContentRating.g));
       _ready = true;
       _loadInter();
       _loadReward();
@@ -64,10 +62,7 @@ class Ads {
     InterstitialAd.load(
       adUnitId: AdIds.interstitial,
       request: const AdRequest(),
-      adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (ad) => _inter = ad,
-        onAdFailedToLoad: (_) => _inter = null,
-      ),
+      adLoadCallback: InterstitialAdLoadCallback(onAdLoaded: (ad) => _inter = ad, onAdFailedToLoad: (_) => _inter = null),
     );
   }
 
@@ -76,10 +71,7 @@ class Ads {
     RewardedAd.load(
       adUnitId: AdIds.rewarded,
       request: const AdRequest(),
-      rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (ad) => _reward = ad,
-        onAdFailedToLoad: (_) => _reward = null,
-      ),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(onAdLoaded: (ad) => _reward = ad, onAdFailedToLoad: (_) => _reward = null),
     );
   }
 
@@ -178,6 +170,10 @@ class _BannerSlotState extends State<BannerSlot> {
   Widget build(BuildContext context) {
     final ad = _ad;
     if (!_loaded || ad == null || widget.ads.state.noAds) return const SizedBox.shrink();
-    return SizedBox(width: ad.size.width.toDouble(), height: ad.size.height.toDouble(), child: AdWidget(ad: ad));
+    return SizedBox(
+      width: ad.size.width.toDouble(),
+      height: ad.size.height.toDouble(),
+      child: AdWidget(ad: ad),
+    );
   }
 }

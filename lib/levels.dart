@@ -131,7 +131,10 @@ Level dailyLevel(DateTime day) {
 Level _build(int n, Recipe rc, int seed) {
   for (var attempt = 0; attempt < 400; attempt++) {
     final r = Rng(seed + attempt * 104729);
-    final pool = <int>[for (var c = 0; c < rc.colors; c++) for (var k = 0; k < cupSize; k++) c];
+    final pool = <int>[
+      for (var c = 0; c < rc.colors; c++)
+        for (var k = 0; k < cupSize; k++) c,
+    ];
     // Pick which drinks this level uses, so the colors change between levels.
     final drinkOrder = List<int>.generate(9, (i) => i);
     r.shuffle(drinkOrder);
@@ -152,7 +155,10 @@ Level _build(int n, Recipe rc, int seed) {
       final cupIndex = full[fi++];
       // The key drink must not be inside the locked cup.
       final inside = cups[cupIndex].toSet();
-      final keys = [for (var c in drinkOrder.take(rc.colors)) if (!inside.contains(c)) c];
+      final keys = [
+        for (var c in drinkOrder.take(rc.colors))
+          if (!inside.contains(c)) c,
+      ];
       if (keys.isEmpty) continue;
       special[cupIndex] = Special.locked(keys[r.nextInt(keys.length)]);
     }
@@ -183,8 +189,7 @@ class Move {
 class Board {
   Board(this.cups, this.special, this.served);
 
-  factory Board.start(List<List<int>> cups, Map<int, Special> special) =>
-      Board([for (final c in cups) List<int>.of(c)], Map.of(special), <int>{});
+  factory Board.start(List<List<int>> cups, Map<int, Special> special) => Board([for (final c in cups) List<int>.of(c)], Map.of(special), <int>{});
 
   final List<List<int>> cups;
 

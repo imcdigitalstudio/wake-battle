@@ -7,6 +7,7 @@ import 'catalog.dart';
 /// Size factor: bigger on tablets.
 double sizeK(BuildContext context) {
   final s = MediaQuery.sizeOf(context).shortestSide;
+  if (s >= 900) return 1.75;
   return s >= 600 ? 1.45 : 1.0;
 }
 
@@ -21,13 +22,13 @@ class OutlinedText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     TextStyle style(Paint? fg) => TextStyle(
-          fontSize: size,
-          fontWeight: weight,
-          color: fg == null ? color : null,
-          foreground: fg,
-          letterSpacing: 0.2,
-          shadows: fg == null ? null : const [Shadow(color: Color(0x883E2316), blurRadius: 6, offset: Offset(0, 2))],
-        );
+      fontSize: size,
+      fontWeight: weight,
+      color: fg == null ? color : null,
+      foreground: fg,
+      letterSpacing: 0.2,
+      shadows: fg == null ? null : const [Shadow(color: Color(0x883E2316), blurRadius: 6, offset: Offset(0, 2))],
+    );
     final edge = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = size * 0.16
@@ -85,8 +86,17 @@ class _PictureButtonState extends State<PictureButton> {
                       top: -s * 0.08,
                       child: Container(
                         padding: EdgeInsets.symmetric(horizontal: s * 0.1, vertical: s * 0.03),
-                        decoration: BoxDecoration(color: Palette.pink, borderRadius: BorderRadius.circular(s * 0.25), border: Border.all(color: Colors.white, width: 2)),
-                        child: widget.badgeIcon ?? Text(widget.badge!, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: s * 0.22)),
+                        decoration: BoxDecoration(
+                          color: Palette.pink,
+                          borderRadius: BorderRadius.circular(s * 0.25),
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                        child:
+                            widget.badgeIcon ??
+                            Text(
+                              widget.badge!,
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: s * 0.22),
+                            ),
                       ),
                     ),
                 ],
@@ -95,8 +105,16 @@ class _PictureButtonState extends State<PictureButton> {
                 SizedBox(height: s * 0.06),
                 Container(
                   padding: EdgeInsets.symmetric(horizontal: s * 0.16, vertical: s * 0.04),
-                  decoration: BoxDecoration(color: Palette.cream, borderRadius: BorderRadius.circular(s * 0.3), boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2))]),
-                  child: Text(widget.label!, maxLines: 1, style: TextStyle(color: Palette.deep, fontWeight: FontWeight.w800, fontSize: s * 0.22)),
+                  decoration: BoxDecoration(
+                    color: Palette.cream,
+                    borderRadius: BorderRadius.circular(s * 0.3),
+                    boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2))],
+                  ),
+                  child: Text(
+                    widget.label!,
+                    maxLines: 1,
+                    style: TextStyle(color: Palette.deep, fontWeight: FontWeight.w800, fontSize: s * 0.22),
+                  ),
                 ),
               ],
             ],
@@ -114,17 +132,25 @@ class CoinPill extends StatelessWidget {
   final double k;
   @override
   Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.fromLTRB(5 * k, 4 * k, 14 * k, 4 * k),
-        decoration: BoxDecoration(color: Palette.cream, borderRadius: BorderRadius.circular(24 * k), boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 6, offset: Offset(0, 2))]),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset('assets/ui/coin.png', width: 30 * k, height: 30 * k),
-            SizedBox(width: 6 * k),
-            Text('$coins', key: const Key('coins'), style: TextStyle(fontSize: 18 * k, fontWeight: FontWeight.w900, color: Palette.deep)),
-          ],
+    padding: EdgeInsets.fromLTRB(5 * k, 4 * k, 14 * k, 4 * k),
+    decoration: BoxDecoration(
+      color: Palette.cream,
+      borderRadius: BorderRadius.circular(24 * k),
+      boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 6, offset: Offset(0, 2))],
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset('assets/ui/coin.png', width: 30 * k, height: 30 * k),
+        SizedBox(width: 6 * k),
+        Text(
+          '$coins',
+          key: const Key('coins'),
+          style: TextStyle(fontSize: 18 * k, fontWeight: FontWeight.w900, color: Palette.deep),
         ),
-      );
+      ],
+    ),
+  );
 }
 
 class Pill extends StatelessWidget {
@@ -135,21 +161,29 @@ class Pill extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 38 * k,
-          padding: EdgeInsets.symmetric(horizontal: (icon == null ? 16 : 10) * k),
-          decoration: BoxDecoration(color: Palette.cream, borderRadius: BorderRadius.circular(24 * k), boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 6, offset: Offset(0, 2))]),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) Icon(icon, color: Palette.brown, size: 24 * k),
-              if (icon != null && text.isNotEmpty) SizedBox(width: 4 * k),
-              if (text.isNotEmpty) Text(text, style: TextStyle(fontSize: 18 * k, fontWeight: FontWeight.w900, color: Palette.deep)),
-            ],
-          ),
-        ),
-      );
+    onTap: onTap,
+    child: Container(
+      height: 38 * k,
+      padding: EdgeInsets.symmetric(horizontal: (icon == null ? 16 : 10) * k),
+      decoration: BoxDecoration(
+        color: Palette.cream,
+        borderRadius: BorderRadius.circular(24 * k),
+        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 6, offset: Offset(0, 2))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) Icon(icon, color: Palette.brown, size: 24 * k),
+          if (icon != null && text.isNotEmpty) SizedBox(width: 4 * k),
+          if (text.isNotEmpty)
+            Text(
+              text,
+              style: TextStyle(fontSize: 18 * k, fontWeight: FontWeight.w900, color: Palette.deep),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class BigButton extends StatelessWidget {
@@ -164,32 +198,39 @@ class BigButton extends StatelessWidget {
   final double width;
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: width * scale,
-        height: 60 * scale,
-        child: Material(
-          color: color,
-          borderRadius: BorderRadius.circular(30 * scale),
-          elevation: 4,
-          shadowColor: const Color(0x66000000),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(30 * scale),
-            onTap: onTap,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (image != null) ...[Image.asset(image!, width: 38 * scale, height: 38 * scale), SizedBox(width: 8 * scale)],
-                if (icon != null) ...[Icon(icon, color: textColor, size: 28 * scale), SizedBox(width: 8 * scale)],
-                Flexible(
-                  child: Text(text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 21 * scale, fontWeight: FontWeight.w900, color: textColor, shadows: textColor == Colors.white ? const [Shadow(color: Color(0x55000000), blurRadius: 3, offset: Offset(0, 1))] : null)),
+    width: width * scale,
+    height: 60 * scale,
+    child: Material(
+      color: color,
+      borderRadius: BorderRadius.circular(30 * scale),
+      elevation: 4,
+      shadowColor: const Color(0x66000000),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(30 * scale),
+        onTap: onTap,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (image != null) ...[Image.asset(image!, width: 38 * scale, height: 38 * scale), SizedBox(width: 8 * scale)],
+            if (icon != null) ...[Icon(icon, color: textColor, size: 28 * scale), SizedBox(width: 8 * scale)],
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 21 * scale,
+                  fontWeight: FontWeight.w900,
+                  color: textColor,
+                  shadows: textColor == Colors.white ? const [Shadow(color: Color(0x55000000), blurRadius: 3, offset: Offset(0, 1))] : null,
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// A cream card in the middle of the screen, on a dark veil.
@@ -211,7 +252,11 @@ class CenterCard extends StatelessWidget {
         child: Container(
           width: width,
           padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
-          decoration: BoxDecoration(color: Palette.cream, borderRadius: BorderRadius.circular(28), boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24)]),
+          decoration: BoxDecoration(
+            color: Palette.cream,
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24)],
+          ),
           child: Column(mainAxisSize: MainAxisSize.min, children: children),
         ),
       ),
@@ -225,15 +270,15 @@ class Stars extends StatelessWidget {
   final double size;
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < 3; i++)
-            Padding(
-              padding: EdgeInsets.only(bottom: i == 1 ? size * 0.25 : 0, left: 3, right: 3),
-              child: CustomPaint(size: Size.square(i == 1 ? size * 1.25 : size), painter: _StarPainter(i < count)),
-            ),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < 3; i++)
+        Padding(
+          padding: EdgeInsets.only(bottom: i == 1 ? size * 0.25 : 0, left: 3, right: 3),
+          child: CustomPaint(size: Size.square(i == 1 ? size * 1.25 : size), painter: _StarPainter(i < count)),
+        ),
+    ],
+  );
 }
 
 Path starPath(double r) {
@@ -256,12 +301,13 @@ class _StarPainter extends CustomPainter {
     final path = starPath(size.width / 2);
     canvas.drawPath(path, Paint()..color = on ? Palette.gold : const Color(0xFFE9DCCB));
     canvas.drawPath(
-        path,
-        Paint()
-          ..color = on ? const Color(0xFFD08A00) : const Color(0xFFD4C3AE)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.2
-          ..strokeJoin = StrokeJoin.round);
+      path,
+      Paint()
+        ..color = on ? const Color(0xFFD08A00) : const Color(0xFFD4C3AE)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..strokeJoin = StrokeJoin.round,
+    );
   }
 
   @override

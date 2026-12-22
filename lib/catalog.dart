@@ -8,11 +8,12 @@ class Products {
   static const everything = 'pc_everything'; // all cups + no ads, $6.99
 
   static Set<String> get all => {
-        allCups,
-        removeAds,
-        everything,
-        for (final c in cupStyles) if (!c.free) c.productId,
-      };
+    allCups,
+    removeAds,
+    everything,
+    for (final c in cupStyles)
+      if (!c.free) c.productId,
+  };
 }
 
 class Drink {

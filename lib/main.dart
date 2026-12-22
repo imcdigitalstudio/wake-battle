@@ -30,13 +30,13 @@ class PourCafeApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Pour Café',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Palette.brown),
-          fontFamily: 'Inter',
-          useMaterial3: true,
-        ),
-        home: home ?? (startLevel > 0 ? GameScreen(services: services, levelNumber: startLevel) : HomeScreen(services: services)),
-      );
+    title: 'Pour Café',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: Palette.brown),
+      fontFamily: 'Inter',
+      useMaterial3: true,
+    ),
+    home: home ?? (startLevel > 0 ? GameScreen(services: services, levelNumber: startLevel) : HomeScreen(services: services)),
+  );
 }

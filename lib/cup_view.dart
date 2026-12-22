@@ -150,13 +150,20 @@ class _LiquidPainter extends CustomPainter {
     final tp = TextPainter(textDirection: TextDirection.ltr);
     for (var k = 0; k < amount.floor(); k++) {
       final cy = yBottom - unit * (k + 0.5);
-      tp.text = TextSpan(text: '?', style: TextStyle(fontSize: unit * 0.62, fontWeight: FontWeight.w900, color: const Color(0xDDFFFFFF), fontFamily: 'Inter'));
+      tp.text = TextSpan(
+        text: '?',
+        style: TextStyle(fontSize: unit * 0.62, fontWeight: FontWeight.w900, color: const Color(0xDDFFFFFF), fontFamily: 'Inter'),
+      );
       tp.layout();
       tp.paint(canvas, Offset(size.width / 2 - tp.width / 2, cy - tp.height / 2));
       if (k > 0) {
-        canvas.drawLine(Offset(size.width * 0.1, yBottom - unit * k), Offset(size.width * 0.9, yBottom - unit * k), Paint()
-          ..color = const Color(0x55000000)
-          ..strokeWidth = 1.2);
+        canvas.drawLine(
+          Offset(size.width * 0.1, yBottom - unit * k),
+          Offset(size.width * 0.9, yBottom - unit * k),
+          Paint()
+            ..color = const Color(0x55000000)
+            ..strokeWidth = 1.2,
+        );
       }
     }
   }

@@ -42,7 +42,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _play([int? n]) async {
     s.sfx.play('button');
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(services: s, levelNumber: n ?? s.state.level)));
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => GameScreen(services: s, levelNumber: n ?? s.state.level),
+      ),
+    );
     if (mounted) setState(() {});
   }
 
@@ -51,7 +55,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (s.state.dailyDoneToday(DateTime.now())) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('You finished today\'s puzzle. A new one comes tomorrow!', textAlign: TextAlign.center), behavior: SnackBarBehavior.floating));
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('You finished today\'s puzzle. A new one comes tomorrow!', textAlign: TextAlign.center),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       return;
     }
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(services: s, levelNumber: 0, daily: true)));
@@ -83,62 +92,80 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ),
           SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(12 * k, 8 * k, 12 * k, 0),
-                  child: Row(
+            child: LayoutBuilder(
+              // On short screens, shrink everything a little so it all fits.
+              builder: (context, c) => FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(
+                  width: c.maxWidth,
+                  height: max(c.maxHeight, 720 * k),
+                  child: Column(
                     children: [
-                      PictureButton(key: const Key('settings'), image: 'assets/ui/btn-settings.png', size: 50 * k, onTap: () => _settings(context)),
-                      SizedBox(width: 8 * k),
-                      Pill(key: const Key('levels'), text: '', icon: Icons.grid_view_rounded, k: k, onTap: () => _levels(context)),
-                      const Spacer(),
-                      CoinPill(coins: st.coins, k: k),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-                AnimatedBuilder(
-                  animation: _float,
-                  builder: (_, child) => Transform.translate(offset: Offset(0, -6 * Curves.easeInOut.transform(_float.value)), child: child),
-                  child: Image.asset('assets/ui/logo.png', width: min(MediaQuery.sizeOf(context).width * 0.92, 560 * k)),
-                ),
-                const Spacer(),
-                SizedBox(
-                  height: 150 * k,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (final (i, cup) in const [
-                        [0, 1, 0, 1],
-                        [3, 4, 3],
-                        [7, 7, 5, 5],
-                      ].indexed)
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 10 * k),
-                          child: CupView(style: style, layers: layersOf(cup, 0), width: min(150 * k * cupAspect(style), 72 * k), seed: i),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(12 * k, 8 * k, 12 * k, 0),
+                        child: Row(
+                          children: [
+                            PictureButton(key: const Key('settings'), image: 'assets/ui/btn-settings.png', size: 50 * k, onTap: () => _settings(context)),
+                            SizedBox(width: 8 * k),
+                            Pill(key: const Key('levels'), text: '', icon: Icons.grid_view_rounded, k: k, onTap: () => _levels(context)),
+                            const Spacer(),
+                            CoinPill(coins: st.coins, k: k),
+                          ],
                         ),
+                      ),
+                      const Spacer(),
+                      AnimatedBuilder(
+                        animation: _float,
+                        builder: (_, child) => Transform.translate(offset: Offset(0, -6 * Curves.easeInOut.transform(_float.value)), child: child),
+                        child: Image.asset('assets/ui/logo.png', width: min(min(MediaQuery.sizeOf(context).width * 0.92, 560 * k), c.maxHeight * 0.3 * 1.75)),
+                      ),
+
+                      const Spacer(),
+                      SizedBox(
+                        height: 150 * k,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            for (final (i, cup) in const [
+                              [0, 1, 0, 1],
+                              [3, 4, 3],
+                              [7, 7, 5, 5],
+                            ].indexed)
+                              Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 10 * k),
+                                child: CupView(style: style, layers: layersOf(cup, 0), width: min(150 * k * cupAspect(style), 72 * k), seed: i),
+                              ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: 4 * k),
+                      OutlinedText('${world.name}  ·  $inWorld / $levelsPerWorld', size: 16 * k, weight: FontWeight.w800),
+                      SizedBox(height: 14 * k),
+                      BigButton(key: const Key('play'), scale: k, text: 'Play  Level ${st.level}', icon: Icons.local_cafe_rounded, onTap: _play),
+                      SizedBox(height: 14 * k),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          PictureButton(
+                            key: const Key('daily'),
+                            image: 'assets/ui/btn-daily.png',
+                            size: 66 * k,
+                            label: dailyDone ? 'Done today' : 'Daily',
+                            badgeIcon: dailyDone ? const Icon(Icons.check_rounded, color: Colors.white, size: 16) : null,
+                            onTap: _daily,
+                          ),
+                          SizedBox(width: 40 * k),
+                          PictureButton(key: const Key('shop'), image: 'assets/ui/btn-shop.png', size: 66 * k, label: 'Shop', onTap: _shop),
+                        ],
+                      ),
+                      const Spacer(),
+                      const OutlinedText('by IMC DIGITAL STUDIO', size: 12, weight: FontWeight.w600),
+                      const SizedBox(height: 10),
                     ],
                   ),
                 ),
-                SizedBox(height: 4 * k),
-                OutlinedText('${world.name}  ·  $inWorld / $levelsPerWorld', size: 16 * k, weight: FontWeight.w800),
-                SizedBox(height: 14 * k),
-                BigButton(key: const Key('play'), scale: k, text: 'Play  Level ${st.level}', icon: Icons.local_cafe_rounded, onTap: _play),
-                SizedBox(height: 14 * k),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    PictureButton(key: const Key('daily'), image: 'assets/ui/btn-daily.png', size: 66 * k, label: dailyDone ? 'Done today' : 'Daily', badgeIcon: dailyDone ? const Icon(Icons.check_rounded, color: Colors.white, size: 16) : null, onTap: _daily),
-                    SizedBox(width: 40 * k),
-                    PictureButton(key: const Key('shop'), image: 'assets/ui/btn-shop.png', size: 66 * k, label: 'Shop', onTap: _shop),
-                  ],
-                ),
-                const Spacer(),
-                const OutlinedText('by IMC DIGITAL STUDIO', size: 12, weight: FontWeight.w600),
-                const SizedBox(height: 10),
-              ],
+              ),
             ),
           ),
         ],
@@ -159,8 +186,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         child: Column(
           children: [
             const SizedBox(height: 18),
-            const Text('Levels', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Palette.deep)),
-            Text('$open of $levelCount open', style: const TextStyle(color: Palette.soft, fontWeight: FontWeight.w600)),
+            const Text(
+              'Levels',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Palette.deep),
+            ),
+            Text(
+              '$open of $levelCount open',
+              style: const TextStyle(color: Palette.soft, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 10),
             Expanded(
               child: GridView.builder(
@@ -182,7 +215,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: ok ? (done ? Palette.brown : Palette.caramel) : const Color(0xFFEADCC8), borderRadius: BorderRadius.circular(16)),
                       child: ok
-                          ? Text('$n', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Colors.white))
+                          ? Text(
+                              '$n',
+                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Colors.white),
+                            )
                           : const Icon(Icons.lock_rounded, color: Color(0xFFC2AE95), size: 20),
                     ),
                   );
@@ -209,12 +245,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Settings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Palette.deep)),
+                const Text(
+                  'Settings',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Palette.deep),
+                ),
                 const SizedBox(height: 8),
                 SwitchListTile(
                   key: const Key('sound_switch'),
                   activeThumbColor: Palette.caramel,
-                  title: const Text('Sound', style: TextStyle(fontWeight: FontWeight.w700, color: Palette.deep)),
+                  title: const Text(
+                    'Sound',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: Palette.deep),
+                  ),
                   value: s.state.sound,
                   onChanged: (v) async {
                     await s.state.setSound(v);
@@ -223,7 +265,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
                 SwitchListTile(
                   activeThumbColor: Palette.caramel,
-                  title: const Text('Vibration', style: TextStyle(fontWeight: FontWeight.w700, color: Palette.deep)),
+                  title: const Text(
+                    'Vibration',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: Palette.deep),
+                  ),
                   value: s.state.haptics,
                   onChanged: (v) async {
                     await s.state.setHaptics(v);
@@ -233,7 +278,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ListTile(
                   key: const Key('how_to_play'),
                   leading: const Icon(Icons.help_rounded, color: Palette.brown),
-                  title: const Text('How to play', style: TextStyle(fontWeight: FontWeight.w700, color: Palette.deep)),
+                  title: const Text(
+                    'How to play',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: Palette.deep),
+                  ),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     _howTo(context);
@@ -241,7 +289,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
                 ListTile(
                   leading: const Icon(Icons.restore_rounded, color: Palette.brown),
-                  title: const Text('Restore purchases', style: TextStyle(fontWeight: FontWeight.w700, color: Palette.deep)),
+                  title: const Text(
+                    'Restore purchases',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: Palette.deep),
+                  ),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     s.store.restore();
@@ -250,7 +301,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
                 ListTile(
                   leading: const Icon(Icons.privacy_tip_rounded, color: Palette.brown),
-                  title: const Text('Privacy policy', style: TextStyle(fontWeight: FontWeight.w700, color: Palette.deep)),
+                  title: const Text(
+                    'Privacy policy',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: Palette.deep),
+                  ),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen()));
@@ -279,7 +333,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Center(child: Text('How to play', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Palette.deep))),
+              const Center(
+                child: Text(
+                  'How to play',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Palette.deep),
+                ),
+              ),
               const SizedBox(height: 12),
               for (final line in const [
                 'Tap a cup, then tap another cup to pour.',
@@ -292,13 +351,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Padding(padding: EdgeInsets.only(top: 3), child: Icon(Icons.local_cafe_rounded, size: 18, color: Palette.caramel)),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(line, style: const TextStyle(fontSize: 16, color: Palette.deep, fontWeight: FontWeight.w600))),
-                  ]),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 3),
+                        child: Icon(Icons.local_cafe_rounded, size: 18, color: Palette.caramel),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          line,
+                          style: const TextStyle(fontSize: 16, color: Palette.deep, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              Center(child: TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Got it', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Palette.brown)))),
+              Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text(
+                    'Got it',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Palette.brown),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
