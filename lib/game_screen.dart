@@ -474,18 +474,33 @@ class _BoardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final b = g.board, cell = g.cell;
-    // Glass panel
-    final panel = RRect.fromRectAndRadius(b.inflate(cell * 0.12), Radius.circular(cell * 0.3));
-    canvas.drawRRect(panel, Paint()..color = const Color(0x2EFFFFFF));
+    // Board panel: soft shadow, frosted fill, thick dark frame with a light inner line,
+    // so the board stands out on every background, light or dark.
+    final panel = RRect.fromRectAndRadius(b.inflate(cell * 0.14), Radius.circular(cell * 0.3));
+    final frameW = max(4.0, cell * 0.07);
+    canvas.drawRRect(panel.shift(Offset(0, cell * 0.06)), Paint()
+      ..color = const Color(0x55000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+    canvas.drawRRect(panel, Paint()..color = const Color(0x66FFFFFF));
     canvas.drawRRect(panel, Paint()
-      ..color = const Color(0x55FFFFFF)
+      ..color = const Color(0xFF2E2266)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2);
-    final cellPaint = Paint()..color = const Color(0x1FFFFFFF);
+      ..strokeWidth = frameW);
+    canvas.drawRRect(panel.deflate(frameW * 0.9), Paint()
+      ..color = const Color(0xCCFFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = max(1.5, frameW * 0.35));
+    final cellPaint = Paint()..color = const Color(0x40FFFFFF);
+    final cellLine = Paint()
+      ..color = const Color(0x332E2266)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
     for (var r = 0; r < g.level.rows; r++) {
       for (var c = 0; c < g.level.cols; c++) {
         final rect = Rect.fromLTWH(b.left + c * cell, b.top + r * cell, cell, cell).deflate(cell * 0.05);
-        canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(cell * 0.16)), cellPaint);
+        final rr = RRect.fromRectAndRadius(rect, Radius.circular(cell * 0.16));
+        canvas.drawRRect(rr, cellPaint);
+        canvas.drawRRect(rr, cellLine);
       }
     }
     if (g.images.length < colorCount) return;
