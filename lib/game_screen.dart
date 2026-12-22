@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -579,7 +580,21 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(world.image, fit: BoxFit.cover),
+          // The café picture, soft and a little darker, so the glass cups stand out like in a real photo.
+          ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 3.5, sigmaY: 3.5, tileMode: TileMode.clamp),
+            child: Image.asset(world.image, fit: BoxFit.cover),
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x801E0F06), Color(0x261E0F06), Color(0x401E0F06), Color(0xA61E0F06)],
+                stops: [0, 0.3, 0.7, 1],
+              ),
+            ),
+          ),
           SafeArea(
             child: Column(
               children: [
@@ -678,19 +693,6 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     final rows = _rowCounts(area, n, style, k).length;
     final rowH = area.height / rows;
     final children = <Widget>[
-      // A soft light panel, so the glass cups stand out on any café picture.
-      Positioned(
-        left: 8 * k,
-        right: 8 * k,
-        top: 4,
-        bottom: 4,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28 * k),
-            gradient: const RadialGradient(colors: [Color(0x73FFF6EA), Color(0x40FFF6EA)], radius: 0.9),
-          ),
-        ),
-      ),
     ];
     for (var r = 0; r < rows; r++) {
       final base = rowH * (r + 1) - rowH * 0.14;
@@ -700,7 +702,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
           right: 4,
           top: base - 10 * k,
           height: 44 * k,
-          child: Image.asset('assets/ui/shelf.png', fit: BoxFit.fill),
+          child: CustomPaint(painter: _ShelfPainter(k)),
         ),
       );
     }
@@ -729,25 +731,15 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     Widget cup;
     if (servedCup) {
       final t = serveAnim[i];
-      final drink = drinks[board.cups[i].first];
       final pop = t == null ? 1.0 : Curves.elasticOut.transform(t.clamp(0.0, 1.0));
       cup = Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.bottomCenter,
         children: [
-          if (t != null)
-            Opacity(
-              opacity: (1 - t).clamp(0.0, 1.0),
-              child: CupView(style: style, layers: layersOf(board.cups[i], 0), width: r.width),
-            ),
           Transform.scale(
-            scale: 0.4 + 0.6 * pop,
+            scale: 0.85 + 0.15 * pop,
             alignment: Alignment.bottomCenter,
-            child: SizedBox(
-              width: r.width * 1.25,
-              height: r.height * 1.05,
-              child: Image.asset(drink.image, fit: BoxFit.contain, alignment: Alignment.bottomCenter),
-            ),
+            child: CupView(style: style, layers: layersOf(board.cups[i], 0), width: r.width, seed: i, served: true),
           ),
           if (t != null)
             Positioned.fill(
@@ -899,7 +891,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
         child: IgnorePointer(
           child: Transform.rotate(
             angle: a,
-            child: CupView(style: style, layers: _layersFor(p.from), width: home.width, seed: p.from),
+            child: CupView(style: style, layers: _layersFor(p.from), width: home.width, seed: p.from, tilt: a),
           ),
         ),
       ),
@@ -1226,4 +1218,55 @@ class _SparklePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SparklePainter old) => true;
+}
+
+/// A wooden café shelf with a soft shadow under it.
+class _ShelfPainter extends CustomPainter {
+  _ShelfPainter(this.k);
+  final double k;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final topY = 6 * k, faceY = 15 * k, faceB = 27 * k;
+    canvas.drawRect(
+      Rect.fromLTRB(6, faceB, w - 6, size.height),
+      Paint()
+        ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x66000000), Color(0x00000000)])
+            .createShader(Rect.fromLTRB(0, faceB, w, size.height)),
+    );
+    final topFace = Path()
+      ..moveTo(10 * k, topY)
+      ..lineTo(w - 10 * k, topY)
+      ..lineTo(w, faceY)
+      ..lineTo(0, faceY)
+      ..close();
+    canvas.drawPath(
+      topFace,
+      Paint()
+        ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE2B57E), Color(0xFFC9935A)])
+            .createShader(Rect.fromLTRB(0, topY, w, faceY)),
+    );
+    final face = RRect.fromRectAndCorners(Rect.fromLTRB(0, faceY, w, faceB), bottomLeft: Radius.circular(4 * k), bottomRight: Radius.circular(4 * k));
+    canvas.drawRRect(
+      face,
+      Paint()
+        ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFA8693A), Color(0xFF7B4724)])
+            .createShader(face.outerRect),
+    );
+    // Wood grain.
+    final grain = Paint()
+      ..color = const Color(0x22000000)
+      ..strokeWidth = 1;
+    for (var x = 30.0; x < w; x += 57) {
+      canvas.drawLine(Offset(x, faceY + 3 * k), Offset(x + 40, faceY + 4 * k), grain);
+      canvas.drawLine(Offset(x + 18, faceB - 4 * k), Offset(x + 70, faceB - 5 * k), grain);
+    }
+    canvas.drawLine(Offset(0, faceY), Offset(w, faceY), Paint()
+      ..color = const Color(0x55FFF1D6)
+      ..strokeWidth = 1.2);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ShelfPainter old) => old.k != k;
 }

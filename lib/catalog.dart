@@ -28,15 +28,15 @@ class Drink {
 
 /// The 9 drinks. Every drink has its own clear color.
 const drinks = [
-  Drink('matcha-latte', 'Matcha Latte', Color(0xFF6FA83A), Color(0xFF9CCB62)),
-  Drink('strawberry-milk', 'Strawberry Milk', Color(0xFFF28BAA), Color(0xFFFFB9CD)),
-  Drink('passionfruit-tea', 'Passionfruit Tea', Color(0xFFF07F12), Color(0xFFFFAE4A)),
-  Drink('butterfly-pea-tea', 'Butterfly Pea Tea', Color(0xFF2F5BD8), Color(0xFF5E86F0)),
-  Drink('vanilla-latte', 'Vanilla Latte', Color(0xFFEFE2C6), Color(0xFFFFF7E6)),
-  Drink('caramel-macchiato', 'Caramel Macchiato', Color(0xFFE0A21F), Color(0xFFF5C658)),
-  Drink('cold-brew', 'Cold Brew', Color(0xFF3B2215), Color(0xFF5E3A26)),
-  Drink('brown-sugar-boba', 'Brown Sugar Boba', Color(0xFFB98559), Color(0xFFD4A67C), pearls: true),
-  Drink('berry-latte', 'Berry Latte', Color(0xFF9257C9), Color(0xFFB685E3)),
+  Drink('matcha-latte', 'Matcha Latte', Color(0xFF4F9A1E), Color(0xFF86CB45)),
+  Drink('strawberry-milk', 'Strawberry Milk', Color(0xFFEC4F82), Color(0xFFFF8DB2)),
+  Drink('passionfruit-tea', 'Passionfruit Tea', Color(0xFFF06200), Color(0xFFFF9A2A)),
+  Drink('butterfly-pea-tea', 'Butterfly Pea Tea', Color(0xFF1F3FD0), Color(0xFF4C74F6)),
+  Drink('vanilla-latte', 'Vanilla Latte', Color(0xFFEBD3A0), Color(0xFFFFF0CF)),
+  Drink('caramel-macchiato', 'Caramel Macchiato', Color(0xFFD5870A), Color(0xFFF4B536)),
+  Drink('cold-brew', 'Cold Brew', Color(0xFF2B160A), Color(0xFF5A3620)),
+  Drink('brown-sugar-boba', 'Brown Sugar Boba', Color(0xFFAA6C36), Color(0xFFD39A60), pearls: true),
+  Drink('berry-latte', 'Berry Latte', Color(0xFF7B36C4), Color(0xFFA56AE8)),
 ];
 
 class CupStyle {
