@@ -3,7 +3,7 @@ name: Launch Away - Release build opens
 on:
   push:
     branches: [launch-away]
-    paths-ignore: ['tool/reels/**', 'store/**']
+    paths-ignore: ['tool/reels/**', 'store/**', 'tool/render.trigger']
   workflow_dispatch:
 
 permissions:
