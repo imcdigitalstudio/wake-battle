@@ -8,7 +8,7 @@ Ready
 - 1_store_text.md — name, descriptions, keywords, in-app product list with prices, data safety answers
 - 2_privacy_policy.md — privacy policy text
 - 3_reels_posts.md — caption to post with each Reel
-- ../reels/ — 10 Reels, 29-33 seconds each, with voice, captions and sound
+- ../reels/ — 10 slow Reels, 30-34 seconds each, with voice, captions and sound. Each one stops at 1 heart and asks "Can you solve it?"
 
 Google Play (your account)
 1. Play Console > Create app: "Launch Away: Rocket Puzzle", Game, Free.
