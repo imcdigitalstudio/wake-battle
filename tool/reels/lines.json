@@ -1,0 +1,16 @@
+{
+  "voice": "am_michael",
+  "speed": 0.85,
+  "reels": [
+    {"level": 30, "hook": "This is a hard level. Most people get stuck.", "stop": "Hmm. What now?", "end": "Can you finish it? Pour Café is free.", "cap": "Most people get stuck on this level", "cap2": "Can you finish it?"},
+    {"level": 121, "hook": "Pour each drink into its own cup.", "stop": "I'm stuck here.", "end": "What would you pour next? Try Pour Café.", "cap": "Pour each drink into its own cup", "cap2": "What would you pour next?"},
+    {"level": 40, "hook": "This cup is locked. Can you open it?", "stop": "Still locked.", "end": "Serve the right drink to unlock it. Play Pour Café for free.", "cap": "This cup is locked. Can you open it?", "cap2": "Serve the right drink to unlock it"},
+    {"level": 150, "hook": "Mystery drinks. You can't see what's inside.", "stop": "What's under there?", "end": "Can you sort them all? Get Pour Café.", "cap": "Mystery drinks. What's inside?", "cap2": "Can you sort them all?"},
+    {"level": 25, "hook": "One cup is frozen. Can you melt the ice?", "stop": "Almost there.", "end": "Serve the drinks to melt the ice. Pour Café is free.", "cap": "One cup is frozen. Can you melt it?", "cap2": "Serve drinks to melt the ice"},
+    {"level": 402, "hook": "Level four hundred and two. A rooftop café at night.", "stop": "I stopped here.", "end": "Can you finish it? Try Pour Café.", "cap": "Level 402. Rooftop café at night", "cap2": "I stopped here. Can you finish it?"},
+    {"level": 200, "hook": "Pause the video. Which cup would you pour next?", "stop": "Your turn.", "end": "Comment your move, then try it in Pour Café.", "cap": "Pause. Which cup would you pour next?", "cap2": "Comment your move!"},
+    {"level": 300, "hook": "So relaxing. Watch every drink find its cup.", "stop": "Hmm. Tricky.", "end": "Want to play? Pour Café is free on iPhone and Android.", "cap": "So relaxing to watch", "cap2": "Want to play? It's free"},
+    {"level": 600, "hook": "Only careful players clear this board.", "stop": "One wrong pour and you're stuck.", "end": "Think you can do it? Download Pour Café.", "cap": "Only careful players clear this board", "cap2": "Think you can do it?"},
+    {"level": 900, "hook": "Level nine hundred. Almost the end.", "stop": "This is hard.", "end": "Nobody finished it here. Can you? Pour Café.", "cap": "Level 900. Almost the end", "cap2": "Nobody finished it here. Can you?"}
+  ]
+}

@@ -34,6 +34,9 @@ class _Pour {
 const double pourTime = 0.95;
 
 class GameScreen extends StatefulWidget {
+  /// Set only when recording Reels: each frame moves the game on by this many seconds, so videos play smoothly.
+  static double? recordStep;
+
   const GameScreen({super.key, required this.services, required this.levelNumber, this.daily = false});
   final Services services;
   final int levelNumber;
@@ -171,7 +174,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   bool get _animating => pour != null || serveAnim.isNotEmpty || meltAnim.isNotEmpty || unlockAnim.isNotEmpty || shakes.isNotEmpty || hint != null || toast != null || tutorial;
 
   void _tick(Duration now) {
-    final dt = ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
+    final dt = GameScreen.recordStep ?? ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
     _last = now;
     clock += dt;
     if (!_animating) {
