@@ -27,6 +27,17 @@ class _PaywallScreenState extends State<PaywallScreen> {
     }
   }
 
+  Widget _link(String t, VoidCallback onTap, {Key? key}) => TextButton(
+    key: key,
+    onPressed: onTap,
+    style: TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      minimumSize: const Size(0, 32),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    child: Text(t, style: TextStyle(fontSize: 12, color: WB.muted)),
+  );
+
   Widget _benefit(String t) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 7),
     child: Row(
@@ -232,6 +243,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     'Billed every month',
                     monthly,
                   ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Payment is charged to your account when the free trial ends. The plan renews automatically unless you cancel at least 24 hours before the end of the period.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11, color: WB.muted),
+                  ),
                 ],
               ),
             ),
@@ -245,30 +262,18 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Then ${_plan == yearlyId ? '$yearly a year' : '$monthly a month'}. Renews automatically unless you cancel at least 24 hours before the end of the period. Cancel anytime in your store settings.',
+                    'Then ${_plan == yearlyId ? '$yearly a year' : '$monthly a month'}. Auto-renews. Cancel anytime in your store settings.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: WB.muted),
                   ),
-                  Wrap(
-                    alignment: WrapAlignment.center,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      TextButton(
-                        onPressed: () => Purchases.instance.restore(),
-                        child: Text(
-                          'Restore purchase',
-                          style: TextStyle(color: WB.muted),
-                        ),
-                      ),
-                      TextButton(
-                        key: const Key('terms_link'),
-                        onPressed: () => launchUrl(Uri.parse(termsUrl)),
-                        child: Text('Terms of Use', style: TextStyle(color: WB.muted)),
-                      ),
-                      TextButton(
-                        key: const Key('privacy_link'),
-                        onPressed: () => launchUrl(Uri.parse(privacyUrl)),
-                        child: Text('Privacy Policy', style: TextStyle(color: WB.muted)),
-                      ),
+                      _link('Restore', () => Purchases.instance.restore()),
+                      _link('Terms of Use', () => launchUrl(Uri.parse(termsUrl)), key: const Key('terms_link')),
+                      _link('Privacy Policy', () => launchUrl(Uri.parse(privacyUrl)), key: const Key('privacy_link')),
+                    ],
+                  ),
                     ],
                   ),
                 ],
