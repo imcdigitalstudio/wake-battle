@@ -395,6 +395,17 @@ def s_subs():
         if review_shot('subscriptionAppStoreReviewScreenshots', 'subscriptions', sid, png):
             done.append('screenshot')
         state = get(f'/v1/subscriptions/{sid}')['data']['attributes'].get('state')
+        if state == 'MISSING_METADATA':
+            try:
+                rs = get(f'/v1/subscriptions/{sid}/appStoreReviewScreenshot').get('data') or {}
+                print(f'{p["id"]} review shot: ' + json.dumps((rs.get('attributes') or {}).get('assetDeliveryState')), file=sys.stderr)
+            except ApiError as er:
+                print(f'{p["id"]} review shot: {er}', file=sys.stderr)
+            for l in all_pages(f'/v1/subscriptions/{sid}/subscriptionLocalizations'):
+                print(f'{p["id"]} loc: {l["attributes"]}', file=sys.stderr)
+            for l in all_pages(f'/v1/subscriptionGroups/{gid}/subscriptionGroupLocalizations'):
+                print(f'group loc: {l["attributes"]}', file=sys.stderr)
+            print(f'{p["id"]} attrs: ' + json.dumps(get(f'/v1/subscriptions/{sid}')['data']['attributes']), file=sys.stderr)
         out.append(f'{p["id"]}={state}' + (f' (+{"/".join(done)})' if done else ''))
     return '; '.join(out)
 
