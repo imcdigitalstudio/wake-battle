@@ -347,7 +347,7 @@ def s_subs():
             t = x.get('relationships', {}).get('territory', {}).get('data')
             if t:
                 priced.add(t['id'])
-        if 'USA' not in priced or len(priced) < len(terr):
+        if 'USA' not in priced or len(priced) < len(terr) + 1:
             pts = all_pages(f'/v1/subscriptions/{sid}/pricePoints?filter[territory]=USA&limit=200')
             pt = [x for x in pts if x['attributes']['customerPrice'] == p['price']]
             if not pt:
@@ -356,7 +356,7 @@ def s_subs():
             n = 0
             for e in eq:
                 t = e.get('relationships', {}).get('territory', {}).get('data', {}).get('id') or ('USA' if e is pt[0] else None)
-                if not t or t in priced or t not in terr:
+                if not t or t in priced:
                     continue
                 try:
                     call('POST', '/v1/subscriptionPrices', {'data': {'type': 'subscriptionPrices', 'attributes': {'startDate': None, 'preserveCurrentPrice': False},
@@ -395,6 +395,7 @@ def s_subs():
         if review_shot('subscriptionAppStoreReviewScreenshots', 'subscriptions', sid, png):
             done.append('screenshot')
         state = get(f'/v1/subscriptions/{sid}')['data']['attributes'].get('state')
+        print(f'{p["id"]} priced territories: {len(priced)}', file=sys.stderr)
         if state == 'MISSING_METADATA':
             try:
                 rs = get(f'/v1/subscriptions/{sid}/appStoreReviewScreenshot').get('data') or {}
