@@ -1,6 +1,6 @@
 # Privacy Policy — Launch Away: Rocket Puzzle
 
-Made by IMC DIGITAL STUDIO. Last updated: December 22, 2026.
+Made by IMC DIGITAL STUDIO. Last updated: December 24, 2026.
 
 We do not ask for your name, email or phone number. You do not need an account to play.
 
@@ -14,4 +14,4 @@ We do not ask for your name, email or phone number. You do not need an account t
 
 **Changes.** If this policy changes, the new version will be on this page.
 
-**Contact.** IMC DIGITAL STUDIO — please write to us through the game's store page, or at your support email.
+**Contact.** IMC DIGITAL STUDIO, email: imcdigitalstudio@gmail.com
