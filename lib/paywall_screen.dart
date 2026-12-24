@@ -270,10 +270,16 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       _link('Restore', () => Purchases.instance.restore()),
-                      _link('Terms of Use', () => launchUrl(Uri.parse(termsUrl)), key: const Key('terms_link')),
-                      _link('Privacy Policy', () => launchUrl(Uri.parse(privacyUrl)), key: const Key('privacy_link')),
-                    ],
-                  ),
+                      _link(
+                        'Terms of Use',
+                        () => launchUrl(Uri.parse(termsUrl)),
+                        key: const Key('terms_link'),
+                      ),
+                      _link(
+                        'Privacy Policy',
+                        () => launchUrl(Uri.parse(privacyUrl)),
+                        key: const Key('privacy_link'),
+                      ),
                     ],
                   ),
                 ],
@@ -287,6 +293,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
 }
 
 /// Apple's standard terms of use and our privacy policy page.
-const termsUrl = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+const termsUrl =
+    'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 const privacyUrl =
     'https://github.com/imcdigitalstudio/wake-battle/blob/main/PRIVACY.md';
