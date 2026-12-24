@@ -1,17 +1,21 @@
 name: Launch Away - Send iPhone build to Apple
 
 on:
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: Mac type
+        default: macos-15-intel
   push:
     branches: [launch-away]
     paths: ['tool/ios_release.trigger']
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   upload:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac || 'macos-15-intel' }}
     timeout-minutes: 60
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -25,6 +29,11 @@ jobs:
             if [ -z "${!v}" ]; then echo "::error::Secret $v is missing. Add it in Settings > Secrets and variables > Actions."; exit 1; fi
           done
           printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$RUNNER_TEMP/AuthKey.p8"
+      - name: Pick the newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
+          [ -n "$x" ] && sudo xcode-select -s "$x"
+          echo "::notice::$(xcodebuild -version | head -1) on $(uname -m)"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
