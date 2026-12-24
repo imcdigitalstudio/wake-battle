@@ -8,6 +8,8 @@ Wake Battle is an alarm clock. To stop the alarm, you do a short move in front o
 
 **Steps.** For the walk move, the app counts steps on your phone only.
 
+**Diagnostics.** The on-device move checker (Google ML Kit) may send Google anonymous performance and diagnostic data, such as how long a check took. It is not linked to you and contains no camera images.
+
 **Your data.** Your alarm time, chosen move and streak are saved on your phone only. We do not have an account system and we do not collect your name, email or location.
 
 **Payments.** Subscriptions are handled by Google Play or the Apple App Store. We do not see your card details.
