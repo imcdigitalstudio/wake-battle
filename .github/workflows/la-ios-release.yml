@@ -37,7 +37,7 @@ jobs:
           echo "::add-mask::$TEAM"
           echo "TEAM=$TEAM" >> "$GITHUB_ENV"
       - name: Prepare the iPhone project
-        run: tool/xc.sh flutter build ios --release --config-only --build-number=${{ github.run_number }}
+        run: tool/xc.sh flutter build ios --release --config-only --no-codesign --build-number=${{ github.run_number }}
       - name: Build and sign
         run: |
           tool/xc.sh xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
