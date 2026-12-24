@@ -1,0 +1,15 @@
+12-24 09:05:08.689   340   340 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-24 09:05:08.706   340   340 I AndroidRuntime: Using default boot image
+12-24 09:05:08.706   340   340 I AndroidRuntime: Leaving lock profiling enabled
+12-24 09:05:29.326   963   963 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 09:11:30.037  6083  6160 D FlutterJNI: Beginning load of flutter...
+12-24 09:11:30.096  6083  6160 D FlutterJNI: flutter (null) was loaded normally!
+12-24 09:11:30.709  6083  6161 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/kernel_blob.bin
+12-24 09:11:30.711  6083  6161 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/vm_snapshot_data
+12-24 09:11:30.762  6083  6161 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/isolate_snapshot_data
+12-24 09:11:30.768  6083  6083 W IntentUtils: Intent verification failed: The intent Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x30000000 cmp=com.imcdigitalstudio.launchaway/com.imcdigitalstudio.launch_away.MainActivity (has extras) } (with extras: android.util.MapCollections$KeySet@22ca2960) sent to com.imcdigitalstudio.launchaway/com.imcdigitalstudio.launch_away.MainActivity was not sent by this app. This intent will be IGNORED in release builds to prevent security vulnerabilities. If this launch was internal, see https://docs.flutter.dev/release/breaking-changes/stricter-android-entrypoint-intent-verification for migration options.
+12-24 09:11:30.818  6083  6164 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-24 09:11:30.930  6083  6171 I flutter : The Dart VM service is listening on http://127.0.0.1:45701/WuaNdUlQ5bI=/
+12-24 09:11:35.012  6083  6083 I flutter : 00:00 +0: play the game and open every screen
+12-24 09:13:17.084  6083  6083 I flutter : 01:42 +1: (tearDownAll)
+12-24 09:13:18.071  6083  6083 I flutter : 01:43 +2: All tests passed!
