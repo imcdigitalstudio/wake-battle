@@ -347,7 +347,7 @@ def s_subs():
             t = x.get('relationships', {}).get('territory', {}).get('data')
             if t:
                 priced.add(t['id'])
-        if 'USA' not in priced or len(priced) < len(terr):
+        if 'USA' not in priced or len(priced) < len(terr) + 1:
             pts = all_pages(f'/v1/subscriptions/{sid}/pricePoints?filter[territory]=USA&limit=200')
             pt = [x for x in pts if x['attributes']['customerPrice'] == p['price']]
             if not pt:
@@ -356,7 +356,7 @@ def s_subs():
             n = 0
             for e in eq:
                 t = e.get('relationships', {}).get('territory', {}).get('data', {}).get('id') or ('USA' if e is pt[0] else None)
-                if not t or t in priced or t not in terr:
+                if not t or t in priced:
                     continue
                 try:
                     call('POST', '/v1/subscriptionPrices', {'data': {'type': 'subscriptionPrices', 'attributes': {'startDate': None, 'preserveCurrentPrice': False},
@@ -395,6 +395,7 @@ def s_subs():
         if review_shot('subscriptionAppStoreReviewScreenshots', 'subscriptions', sid, png):
             done.append('screenshot')
         state = get(f'/v1/subscriptions/{sid}')['data']['attributes'].get('state')
+        print(f'{p["id"]} priced territories: {len(priced)}', file=sys.stderr)
         if state == 'MISSING_METADATA':
             try:
                 rs = get(f'/v1/subscriptions/{sid}/appStoreReviewScreenshot').get('data') or {}
@@ -492,7 +493,32 @@ def s_status():
     return f'version {va.get("versionString")} state {va.get("appStoreState")}'
 
 
-fns = {'info': s_info, 'age': s_age, 'version': s_version, 'review': s_review, 'shots': s_shots, 'price': s_price, 'avail': s_avail,
+def s_addsubs():
+    out = []
+    for g in all_pages(f'/v1/apps/{APP}/subscriptionGroups'):
+        for x in all_pages(f'/v1/subscriptionGroups/{g["id"]}/subscriptions'):
+            try:
+                call('POST', '/v1/subscriptionSubmissions', {'data': {'type': 'subscriptionSubmissions',
+                     'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': x['id']}}}}})
+                out.append(f'{x["attributes"]["productId"]} added')
+            except ApiError as e:
+                out.append(f'{x["attributes"]["productId"]}: {str(e)[:300]}')
+    return '; '.join(out) or 'no subscriptions'
+
+
+def s_addiaps():
+    out = []
+    for x in all_pages(f'/v1/apps/{APP}/inAppPurchasesV2?limit=200'):
+        try:
+            call('POST', '/v1/inAppPurchaseSubmissions', {'data': {'type': 'inAppPurchaseSubmissions',
+                 'relationships': {'inAppPurchaseV2': {'data': {'type': 'inAppPurchases', 'id': x['id']}}}}})
+            out.append('ok')
+        except ApiError as e:
+            out.append(f'{x["attributes"]["productId"]}: {str(e)[:200]}')
+    return f'{out.count("ok")} of {len(out)} shop items added for review; ' + '; '.join(o for o in out if o != 'ok')
+
+
+fns = {'addsubs': s_addsubs, 'addiaps': s_addiaps, 'info': s_info, 'age': s_age, 'version': s_version, 'review': s_review, 'shots': s_shots, 'price': s_price, 'avail': s_avail,
        'rights': s_rights, 'subs': s_subs, 'iap': s_iap, 'build': s_build, 'status': s_status}
 fails = 0
 for s in steps:
