@@ -1,0 +1,29 @@
+name: Launch Away - Make in-app purchases
+
+on:
+  push:
+    branches: [launch-away]
+    paths: ['tool/iap.trigger']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  iap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the 21 shop items
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$RUNNER_TEMP/AuthKey.p8"
+          python3 -m pip install --quiet pyjwt cryptography
+          python3 tool/asc_iap.py "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$RUNNER_TEMP/AuthKey.p8" com.imcdigitalstudio.launchaway store/screenshots/iphone_6.3/6.png
+      - name: Clean up the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

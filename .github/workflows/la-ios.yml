@@ -3,7 +3,7 @@ name: Launch Away - iPhone and iPad
 on:
   push:
     branches: [launch-away]
-    paths-ignore: ['tool/reels/**', 'store/**', 'tool/render.trigger', 'tool/ios_release.trigger']
+    paths-ignore: ['tool/reels/**', 'store/**', 'tool/render.trigger', 'tool/ios_release.trigger', 'tool/iap.trigger', 'tool/asc_*.py', '.github/workflows/la-iap.yml', '.github/workflows/la-ios-release.yml', 'tool/xc.sh']
   workflow_dispatch:
 
 permissions:
