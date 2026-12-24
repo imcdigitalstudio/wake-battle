@@ -64,6 +64,7 @@ existing = {d['attributes']['productId']: d for d in all_pages(f'/v1/apps/{app}/
 terr = [t['id'] for t in all_pages('/v1/territories?limit=200') if t['id'] != 'CHN']
 png = open(shot, 'rb').read()
 fails = 0
+summary = []
 
 for pid, ref, disp, desc, price in P:
     try:
@@ -124,8 +125,11 @@ for pid, ref, disp, desc, price in P:
                  'id': s['id'], 'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(png).hexdigest()}}})
             done.append('screenshot')
         state = call('GET', f'/v2/inAppPurchases/{iap}')['data']['attributes'].get('state')
-        note('notice', f'{pid}: ok ({", ".join(done) or "already complete"}), state {state}')
+        summary.append(f'{pid}={state}' + (f' (+{"/".join(done)})' if done else ''))
     except ApiError as e:
         fails += 1
-        note('error', f'{pid}: {e}')
+        summary.append(f'{pid}=ERROR')
+        print(f'{pid}: {e}', file=sys.stderr)
+ready = sum(1 for x in summary if '=READY_TO_SUBMIT' in x)
+note('notice', f'{ready} of {len(P)} ready to submit. ' + '; '.join(x for x in summary if '=READY_TO_SUBMIT' not in x))
 sys.exit(1 if fails else 0)
