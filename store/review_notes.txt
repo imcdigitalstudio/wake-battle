@@ -1,0 +1,5 @@
+Pour Café is a drink sort puzzle. Tap a cup, then another cup, to pour. Fill a cup with 4 layers of one drink to serve it; serve every drink to win the level. No login, no account.
+
+The Shop (button on the home screen) sells cup styles and Remove Ads as one-time, non-consumable purchases; Restore is in the Shop and in Settings. There are no coin packs or random rewards to buy. Coins are earned only by playing.
+
+Ads: Google AdMob banner, an ad between some levels, and optional rewarded videos the player chooses to watch (for an undo, hint or extra cup). Ad content is set to family-safe (rated G). A consent form shows where required.

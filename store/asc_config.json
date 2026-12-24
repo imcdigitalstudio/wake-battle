@@ -1,0 +1,109 @@
+{
+  "bundle": "com.imcdigitalstudio.pourcafe",
+  "name": "Pour Café: Pour & Sort",
+  "subtitle": "Drink sort puzzle",
+  "privacy_url": "https://github.com/imcdigitalstudio/wake-battle/blob/pour-cafe/store/2_privacy_policy.md",
+  "support_url": "https://github.com/imcdigitalstudio/wake-battle/blob/pour-cafe/store/support.md",
+  "category": "GAMES",
+  "sub1": "GAMES_PUZZLE",
+  "sub2": "GAMES_CASUAL",
+  "copyright": "2026 IMC DIGITAL STUDIO",
+  "keywords": "water sort,color sort,drink,coffee,boba,cafe,pour,puzzle,liquid,tea,matcha,relax,brain,sorting",
+  "promo": "Pour café drinks, sort the colours and serve every cup. 1,000 calm puzzle levels with matcha, boba, cold brew and more!",
+  "description_file": "description.txt",
+  "review": {
+    "copy_contact_from": "com.imcdigitalstudio.launchaway",
+    "notes_file": "review_notes.txt"
+  },
+  "screenshots": {
+    "APP_IPHONE_67": "screenshots/iphone_6.9",
+    "APP_IPHONE_65": "screenshots/iphone_6.5",
+    "APP_IPAD_PRO_3GEN_129": "screenshots/ipad_13"
+  },
+  "age": {
+    "advertising": true
+  },
+  "iaps": {
+    "review_screenshot": "screenshots/iphone_6.9/6_shop.png",
+    "review_note": "Bought in the Shop on the home screen. Unlocks the item for good. Restore is in the Shop.",
+    "items": [
+      [
+        "pc_everything",
+        "Everything + No ads",
+        "Everything + No Ads",
+        "All cup styles, and no ads.",
+        "6.99"
+      ],
+      [
+        "pc_all_cups",
+        "All cups",
+        "All Cup Styles",
+        "Unlock every cup style.",
+        "4.99"
+      ],
+      [
+        "pc_remove_ads",
+        "Remove ads",
+        "Remove Ads",
+        "Play with no banner or between-level ads.",
+        "2.99"
+      ],
+      [
+        "pc_cup09",
+        "Milk Bottle cup",
+        "Milk Bottle Cup",
+        "Unlock the Milk Bottle cup style.",
+        "0.99"
+      ],
+      [
+        "pc_cup03",
+        "Mason Jar cup",
+        "Mason Jar Cup",
+        "Unlock the Mason Jar cup style.",
+        "0.99"
+      ],
+      [
+        "pc_cup04",
+        "Tulip Glass cup",
+        "Tulip Glass Cup",
+        "Unlock the Tulip Glass cup style.",
+        "0.99"
+      ],
+      [
+        "pc_cup06",
+        "Hourglass cup",
+        "Hourglass Cup",
+        "Unlock the Hourglass cup style.",
+        "0.99"
+      ],
+      [
+        "pc_cup02",
+        "Round Bottle cup",
+        "Round Bottle Cup",
+        "Unlock the Round Bottle cup style.",
+        "0.99"
+      ],
+      [
+        "pc_cup08",
+        "Goblet cup",
+        "Goblet Cup",
+        "Unlock the Goblet cup style.",
+        "0.99"
+      ],
+      [
+        "pc_cup05",
+        "Square Glass cup",
+        "Square Glass Cup",
+        "Unlock the Square Glass cup style.",
+        "0.99"
+      ],
+      [
+        "pc_cup10",
+        "Tea Cup cup",
+        "Tea Cup Cup",
+        "Unlock the Tea Cup cup style.",
+        "0.99"
+      ]
+    ]
+  }
+}

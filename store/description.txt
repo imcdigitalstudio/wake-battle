@@ -1,0 +1,31 @@
+Welcome to Pour Café! Pour drinks from cup to cup until every cup holds one drink. Then serve it!
+
+HOW TO PLAY
+• Tap a cup, then tap another cup to pour.
+• You can pour onto the same drink, or into an empty cup.
+• Fill a cup with 4 layers of one drink to serve it.
+• Serve every drink to win the level.
+
+9 YUMMY CAFÉ DRINKS
+Matcha latte, strawberry milk, passionfruit tea, butterfly pea tea, vanilla latte, caramel macchiato, cold brew, brown sugar boba and berry latte.
+
+FUN TWISTS
+• Mystery cups: "?" layers show their drink when you pour the top away.
+• Frozen cups: serve other drinks to melt the ice.
+• Locked cups: serve the drink on the lock to open it.
+
+MORE TO ENJOY
+• 1,000 levels in 10 cosy cafés.
+• A new daily puzzle every day.
+• Hard levels pay double coins.
+• Win 3 levels in a row for a free hint.
+• Serve 100 drinks in a week to open a prize box.
+• No lives and no waiting. Play as long as you like.
+• Collect 10 cute cup styles.
+• Undo, Hint and Add cup when you get stuck.
+• No timer. Play at your own pace.
+• Plays offline.
+
+Pour, sort and relax!
+
+Privacy Policy: https://github.com/imcdigitalstudio/wake-battle/blob/pour-cafe/store/2_privacy_policy.md

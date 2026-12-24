@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,9 +11,18 @@ import 'state.dart';
 /// nothing. Before upload, put the real IDs from your AdMob account here,
 /// and the real app IDs in AndroidManifest.xml and ios/Runner/Info.plist.
 class AdIds {
-  static String get banner => Platform.isIOS ? 'ca-app-pub-3940256099942544/2934735716' : 'ca-app-pub-3940256099942544/6300978111';
-  static String get interstitial => Platform.isIOS ? 'ca-app-pub-3940256099942544/4411468910' : 'ca-app-pub-3940256099942544/1033173712';
-  static String get rewarded => Platform.isIOS ? 'ca-app-pub-3940256099942544/1712485313' : 'ca-app-pub-3940256099942544/5224354917';
+  // Real AdMob IDs on the iPhone release build. Android and test runs keep
+  // Google's test IDs until the Android AdMob app is made.
+  static bool get _real => kReleaseMode && Platform.isIOS;
+  static String get banner => _real
+      ? 'ca-app-pub-5868009323790590/6446193965'
+      : Platform.isIOS ? 'ca-app-pub-3940256099942544/2934735716' : 'ca-app-pub-3940256099942544/6300978111';
+  static String get interstitial => _real
+      ? 'ca-app-pub-5868009323790590/9525809561'
+      : Platform.isIOS ? 'ca-app-pub-3940256099942544/4411468910' : 'ca-app-pub-3940256099942544/1033173712';
+  static String get rewarded => _real
+      ? 'ca-app-pub-5868009323790590/6477983551'
+      : Platform.isIOS ? 'ca-app-pub-3940256099942544/1712485313' : 'ca-app-pub-3940256099942544/5224354917';
 }
 
 /// Banner at the bottom, a short ad between some levels, and ads the

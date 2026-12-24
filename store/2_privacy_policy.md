@@ -18,4 +18,4 @@ This game is not made for children under 13, and we do not knowingly collect dat
 
 Contact
 IMC DIGITAL STUDIO
-If you have a question, please contact us through the store page of this game.
+Email: imcdigitalstudio@gmail.com
