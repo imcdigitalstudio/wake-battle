@@ -136,11 +136,20 @@ def s_age():
         want[k] = False if (k in bools or isinstance(v, bool)) else 'NONE'
     for k, v in C.get('age', {}).items():
         want[k] = v
-    try:
-        call('PATCH', f'/v1/ageRatingDeclarations/{decl["id"]}', {'data': {'type': 'ageRatingDeclarations', 'id': decl['id'], 'attributes': want}})
-    except ApiError as e:
-        print('age attributes were: ' + json.dumps(cur), file=sys.stderr)
-        raise
+    import re
+    for _ in range(25):
+        try:
+            call('PATCH', f'/v1/ageRatingDeclarations/{decl["id"]}', {'data': {'type': 'ageRatingDeclarations', 'id': decl['id'], 'attributes': want}})
+            break
+        except ApiError as e:
+            m = re.findall(r"attribute '(\w+)'\. Expected a (\w+)", str(e))
+            if not m:
+                print('age attributes were: ' + json.dumps(cur), file=sys.stderr)
+                raise
+            for k, typ in m:
+                want[k] = False if typ == 'BOOLEAN' else 'NONE'
+            for k, v in C.get('age', {}).items():
+                want[k] = v
     return 'age answers: none of the mature topics'
 
 
@@ -246,14 +255,22 @@ def s_avail():
             return 'countries already set'
     except ApiError:
         pass
-    terr = territories()
-    inc = [{'type': 'territoryAvailabilities', 'id': f'${{t{i}}}', 'attributes': {'available': True},
+    skip = set(C.get('skip_territories', ['CHN']))
+    terr = [t['id'] for t in all_pages('/v1/territories?limit=200')]
+    inc = [{'type': 'territoryAvailabilities', 'id': f'${{t{i}}}', 'attributes': {'available': t not in skip},
             'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for i, t in enumerate(terr)]
-    call('POST', '/v2/appAvailabilities', {'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': True},
-                                                    'relationships': {'app': {'data': {'type': 'apps', 'id': APP}},
-                                                                      'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': x['id']} for x in inc]}}},
-                                           'included': inc})
-    return f'{len(terr)} countries (no China mainland)'
+    def post(extra):
+        call('POST', '/v2/appAvailabilities', {'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': True},
+                                                        'relationships': {'app': {'data': {'type': 'apps', 'id': APP}},
+                                                                          'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': x['id']} for x in inc if x['type'] == 'territoryAvailabilities']}}},
+                                               'included': inc + extra})
+    try:
+        post([])
+    except ApiError as e:
+        if "type 'territories'" not in str(e):
+            raise
+        post([{'type': 'territories', 'id': t} for t in terr])
+    return f'{len(terr) - len(skip)} countries (no China mainland)'
 
 
 def s_rights():
@@ -428,9 +445,10 @@ def s_iap():
             out.append(f'{pid}=ERROR')
             print(f'{pid}: {e}', file=sys.stderr)
     ready = sum(1 for x in out if x.endswith('READY_TO_SUBMIT'))
+    print('; '.join(out), file=sys.stderr)
     if fails:
         raise ApiError(f'{fails} items failed; ' + '; '.join(out))
-    return f'{ready} of {len(out)} shop items ready'
+    return f'{ready} of {len(out)} shop items ready: ' + ', '.join(sorted(set(x.split('=')[1] for x in out)))
 
 
 def s_build():
