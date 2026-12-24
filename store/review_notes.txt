@@ -1,0 +1,5 @@
+Wake Battle is an alarm clock. When the alarm rings, the user stops it by doing a short move in front of the front camera (arms up, smile, stretch, squats, push-ups) or by walking. The camera is used only on the device to check the move; nothing is recorded or sent. An emergency stop is always there: hold the button for 10 seconds.
+
+To test quickly: on the Alarm tab, set an alarm 1 or 2 minutes ahead, keep the app in the background, and wait for it to ring. Pick "Arms up" or "Big smile" (both free).
+
+The free plan has 2 moves. Wake Battle Pro (auto-renewable subscription, 3-day free trial, then $29.99 a year or $7.99 a month) unlocks all 7 moves and the are-you-awake check. The paywall opens from the locked moves and has Restore purchase, Terms of Use and Privacy Policy links. No login, no account, no ads.

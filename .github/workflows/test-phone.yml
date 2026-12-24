@@ -3,6 +3,7 @@ name: Test on Android emulator
 on:
   push:
     branches: [main]
+    paths-ignore: ['tool/asc.trigger', 'tool/ios_release.trigger', 'tool/asc_*.py', 'store/**', '.github/workflows/wb-*.yml', 'tool/xc.sh']
   workflow_dispatch:
 
 permissions:

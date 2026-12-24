@@ -1,6 +1,6 @@
 # Wake Battle Privacy Policy
 
-Last updated: December 19, 2026
+Last updated: December 24, 2026
 
 Wake Battle is an alarm clock. To stop the alarm, you do a short move in front of the camera, or walk with your phone.
 
@@ -16,4 +16,4 @@ Wake Battle is an alarm clock. To stop the alarm, you do a short move in front o
 
 **Children.** The app is not made for children under 13.
 
-**Contact.** If you have a question, email the developer at the address on the store page.
+**Contact.** IMC DIGITAL STUDIO, email: imcdigitalstudio@gmail.com

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'purchases.dart';
 import 'theme.dart';
@@ -244,16 +245,31 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Then ${_plan == yearlyId ? '$yearly a year' : '$monthly a month'}. Cancel anytime in your store settings.',
+                    'Then ${_plan == yearlyId ? '$yearly a year' : '$monthly a month'}. Renews automatically unless you cancel at least 24 hours before the end of the period. Cancel anytime in your store settings.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: WB.muted),
                   ),
-                  TextButton(
-                    onPressed: () => Purchases.instance.restore(),
-                    child: Text(
-                      'Restore purchase',
-                      style: TextStyle(color: WB.muted),
-                    ),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      TextButton(
+                        onPressed: () => Purchases.instance.restore(),
+                        child: Text(
+                          'Restore purchase',
+                          style: TextStyle(color: WB.muted),
+                        ),
+                      ),
+                      TextButton(
+                        key: const Key('terms_link'),
+                        onPressed: () => launchUrl(Uri.parse(termsUrl)),
+                        child: Text('Terms of Use', style: TextStyle(color: WB.muted)),
+                      ),
+                      TextButton(
+                        key: const Key('privacy_link'),
+                        onPressed: () => launchUrl(Uri.parse(privacyUrl)),
+                        child: Text('Privacy Policy', style: TextStyle(color: WB.muted)),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -264,3 +280,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 }
+
+/// Apple's standard terms of use and our privacy policy page.
+const termsUrl = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+const privacyUrl =
+    'https://github.com/imcdigitalstudio/wake-battle/blob/main/PRIVACY.md';

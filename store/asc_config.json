@@ -1,0 +1,46 @@
+{
+  "bundle": "com.imcdigitalstudio.wakebattle",
+  "name": "Wake Battle: Alarm Clock",
+  "subtitle": "Move to stop the alarm",
+  "privacy_url": "https://github.com/imcdigitalstudio/wake-battle/blob/main/PRIVACY.md",
+  "support_url": "https://github.com/imcdigitalstudio/wake-battle/blob/main/store/support.md",
+  "category": "LIFESTYLE",
+  "category2": "HEALTH_AND_FITNESS",
+  "copyright": "2026 IMC DIGITAL STUDIO",
+  "keywords": "alarm,alarm clock,wake up,morning,heavy sleeper,loud alarm,routine,habit,streak,get up,snooze",
+  "promo": "The alarm that won't stop until you move. Smile, raise your arms or walk to beat sleep. Try Pro free for 3 days.",
+  "description_file": "description.txt",
+  "review": {
+    "copy_contact_from": "com.imcdigitalstudio.launchaway",
+    "notes_file": "review_notes.txt"
+  },
+  "screenshots": {
+    "APP_IPHONE_67": "screenshots/iphone_6.9"
+  },
+  "subscriptions": {
+    "group": "Wake Battle Pro",
+    "group_display": "Wake Battle Pro",
+    "review_screenshot": "screenshots/iphone_6.9/6.png",
+    "review_note": "Opens from a locked move or the Pro button. Unlocks all 7 moves and the are-you-awake check. Restore purchase is on the same page.",
+    "items": [
+      {
+        "id": "wakebattle_yearly",
+        "ref": "Pro yearly",
+        "name": "Wake Battle Pro Yearly",
+        "desc": "All 7 moves and the awake check.",
+        "period": "ONE_YEAR",
+        "price": "29.99",
+        "trial": "THREE_DAYS"
+      },
+      {
+        "id": "wakebattle_monthly",
+        "ref": "Pro monthly",
+        "name": "Wake Battle Pro Monthly",
+        "desc": "All 7 moves and the awake check.",
+        "period": "ONE_MONTH",
+        "price": "7.99",
+        "trial": "THREE_DAYS"
+      }
+    ]
+  }
+}
