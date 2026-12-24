@@ -24,7 +24,7 @@ jobs:
           for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
             if [ -z "${!v}" ]; then echo "::error::Secret $v is missing. Add it in Settings > Secrets and variables > Actions."; exit 1; fi
           done
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$RUNNER_TEMP/AuthKey.p8"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -32,20 +32,20 @@ jobs:
       - run: flutter test
       - name: Find the team
         run: |
-          python3 -m pip install --quiet --break-system-packages pyjwt cryptography
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography || python3 -m pip install --quiet --user pyjwt cryptography || echo "::error::pip install failed"
           TEAM=$(python3 tool/asc_team.py "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$RUNNER_TEMP/AuthKey.p8" com.imcdigitalstudio.launchaway)
           echo "::add-mask::$TEAM"
           echo "TEAM=$TEAM" >> "$GITHUB_ENV"
       - name: Prepare the iPhone project
-        run: flutter build ios --release --config-only --build-number=${{ github.run_number }}
+        run: tool/xc.sh flutter build ios --release --config-only --build-number=${{ github.run_number }}
       - name: Build and sign
         run: |
-          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+          tool/xc.sh xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
             DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            archive | tail -40
+            archive
           test -d "$RUNNER_TEMP/Runner.xcarchive"
       - name: Send to App Store Connect
         run: |
@@ -60,10 +60,10 @@ jobs:
             <key>uploadSymbols</key><true/>
           </dict></plist>
           PLIST
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+          tool/xc.sh xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" \
             -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -40
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
       - name: Clean up the key
         if: always()
         run: rm -f "$RUNNER_TEMP/AuthKey.p8"
