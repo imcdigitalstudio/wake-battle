@@ -266,17 +266,17 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: WB.muted),
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
                     children: [
                       _link('Restore', () => Purchases.instance.restore()),
                       _link(
-                        'Terms of Use',
+                        'Terms',
                         () => launchUrl(Uri.parse(termsUrl)),
                         key: const Key('terms_link'),
                       ),
                       _link(
-                        'Privacy Policy',
+                        'Privacy',
                         () => launchUrl(Uri.parse(privacyUrl)),
                         key: const Key('privacy_link'),
                       ),
