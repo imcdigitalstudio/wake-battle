@@ -1,0 +1,5 @@
+12-24 15:04:23.475  3361  3444 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-24 15:07:39.664   519   593 W WindowManager: Exception thrown during dispatchAppVisibility Window{7ac36c5 u0 com.imcdigitalstudio.wakebattle/com.wakebattle.wake_battle.MainActivity EXITING}
+12-24 15:07:40.131  6851  6878 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-24 15:10:13.954   519  1196 W WindowManager: Exception thrown during dispatchAppVisibility Window{1405178 u0 com.imcdigitalstudio.wakebattle/com.wakebattle.wake_battle.MainActivity EXITING}
+12-24 15:10:14.443  7275  7304 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
