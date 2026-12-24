@@ -3,7 +3,7 @@ name: Launch Away - Android build
 on:
   push:
     branches: [launch-away]
-    paths-ignore: ['tool/reels/**', 'store/**', 'tool/render.trigger']
+    paths-ignore: ['tool/reels/**', 'store/**', 'tool/render.trigger', 'tool/ios_release.trigger']
   workflow_dispatch:
 
 permissions:

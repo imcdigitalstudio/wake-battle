@@ -1,18 +1,32 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'state.dart';
 
-/// Ad unit IDs. These are Google's TEST IDs: they show "Test Ad" and pay
-/// nothing. Before upload, put the real IDs from your AdMob account here,
-/// and the real app IDs in AndroidManifest.xml and ios/Runner/Info.plist.
+/// Ad unit IDs. Release builds on iPhone use the real IDs from the
+/// IMC DIGITAL STUDIO AdMob account. Debug builds, tests and Android (until
+/// its AdMob app is made) use Google's TEST IDs, which pay nothing.
 class AdIds {
-  static String get banner => Platform.isIOS ? 'ca-app-pub-3940256099942544/2934735716' : 'ca-app-pub-3940256099942544/6300978111';
-  static String get interstitial => Platform.isIOS ? 'ca-app-pub-3940256099942544/4411468910' : 'ca-app-pub-3940256099942544/1033173712';
-  static String get rewarded => Platform.isIOS ? 'ca-app-pub-3940256099942544/1712485313' : 'ca-app-pub-3940256099942544/5224354917';
+  static bool get _real => kReleaseMode && Platform.isIOS;
+  static String get banner => _real
+      ? 'ca-app-pub-5868009323790590/8305594214'
+      : Platform.isIOS
+          ? 'ca-app-pub-3940256099942544/2934735716'
+          : 'ca-app-pub-3940256099942544/6300978111';
+  static String get interstitial => _real
+      ? 'ca-app-pub-5868009323790590/9171953322'
+      : Platform.isIOS
+          ? 'ca-app-pub-3940256099942544/4411468910'
+          : 'ca-app-pub-3940256099942544/1033173712';
+  static String get rewarded => _real
+      ? 'ca-app-pub-5868009323790590/9566704994'
+      : Platform.isIOS
+          ? 'ca-app-pub-3940256099942544/1712485313'
+          : 'ca-app-pub-3940256099942544/5224354917';
 }
 
 /// Banner at the bottom, a short ad between some levels, and ads the
