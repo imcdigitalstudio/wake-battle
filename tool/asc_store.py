@@ -127,13 +127,15 @@ def s_age():
     decl = get(f'/v1/appInfos/{info}/ageRatingDeclaration')['data']
     cur = decl['attributes']
     want = {}
-    skip = {'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride', 'developerAgeRatingInfoUrl', 'kidsAgeBand', 'seventeenPlus'}
-    bools = {'gambling', 'unrestrictedWebAccess', 'lootBox', 'messagingAndChat', 'parentalControls', 'ageAssurance',
-             'userGeneratedContent', 'healthOrWellnessTopics', 'advertising', 'gamblingAndContests'}
+    skip = {'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride', 'developerAgeRatingInfoUrl', 'kidsAgeBand',
+            'seventeenPlus', 'gracRatingClassificationNumber'}
+    levels = {'alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons', 'medicalOrTreatmentInformation',
+              'profanityOrCrudeHumor', 'sexualContentGraphicAndNudity', 'sexualContentOrNudity', 'horrorOrFearThemes',
+              'matureOrSuggestiveThemes', 'violenceCartoonOrFantasy', 'violenceRealisticProlongedGraphicOrSadistic', 'violenceRealistic'}
     for k, v in cur.items():
         if k in skip:
             continue
-        want[k] = False if (k in bools or isinstance(v, bool)) else 'NONE'
+        want[k] = 'NONE' if k in levels else False
     for k, v in C.get('age', {}).items():
         want[k] = v
     import re
