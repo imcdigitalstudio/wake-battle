@@ -46,10 +46,10 @@ jobs:
           echo "::add-mask::$TEAM"
           echo "TEAM=$TEAM" >> "$GITHUB_ENV"
       - name: Prepare the iPhone project
-        run: tool/xc.sh flutter build ios --release --config-only --no-codesign --build-number=${{ github.run_number }}
+        run: bash tool/xc.sh flutter build ios --release --config-only --no-codesign --build-number=${{ github.run_number }}
       - name: Build and sign
         run: |
-          tool/xc.sh xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+          bash tool/xc.sh xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
             DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
             -allowProvisioningUpdates \
@@ -69,7 +69,7 @@ jobs:
             <key>uploadSymbols</key><true/>
           </dict></plist>
           PLIST
-          tool/xc.sh xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+          bash tool/xc.sh xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
