@@ -1,1 +1,1 @@
-age avail subs
+subs
