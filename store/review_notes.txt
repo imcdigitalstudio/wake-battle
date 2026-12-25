@@ -1,0 +1,7 @@
+Snowball Smash is a simple rolling game. Tap PLAY, tap the screen when the needle is in the green to launch the snowball, and hold the screen to boost. The run ends when the ball stops. Coins buy upgrades on the main screen.
+
+No account or sign-in is needed.
+
+In-app purchases: open the Shop (green cart button at the top of the main screen). Remove Ads, Coin Doubler, All Balls, VIP Pack and single balls are kept forever and can be restored with Restore purchases in the Shop or in Settings. The two coin packs are consumable.
+
+Ads are from Google AdMob and set to family-safe content. No ads play during a roll.

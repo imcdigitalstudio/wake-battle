@@ -419,13 +419,15 @@ def s_iap():
     existing = {d['attributes']['productId']: d for d in all_pages(f'/v1/apps/{APP}/inAppPurchasesV2?limit=200')}
     terr = territories()
     out, fails = [], 0
-    for pid, ref, disp, desc, price in I['items']:
+    for item in I['items']:
+        pid, ref, disp, desc, price = item[:5]
+        kind = item[5] if len(item) > 5 else 'NON_CONSUMABLE'
         try:
             if pid in existing:
                 iap = existing[pid]['id']
             else:
                 iap = call('POST', '/v2/inAppPurchases', {'data': {'type': 'inAppPurchases', 'attributes': {
-                    'name': ref, 'productId': pid, 'inAppPurchaseType': 'NON_CONSUMABLE', 'familySharable': False, 'reviewNote': I['review_note']},
+                    'name': ref, 'productId': pid, 'inAppPurchaseType': kind, 'familySharable': False, 'reviewNote': I['review_note']},
                     'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})['data']['id']
             locs = get(f'/v2/inAppPurchases/{iap}/inAppPurchaseLocalizations')['data']
             if not any(l['attributes']['locale'] == 'en-US' for l in locs):

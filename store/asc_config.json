@@ -1,0 +1,124 @@
+{
+  "bundle": "com.imcdigitalstudio.snowballsmash",
+  "name": "Snowball Smash: Roll & Crush",
+  "subtitle": "Roll, grow and smash downhill",
+  "privacy_url": "https://github.com/imcdigitalstudio/wake-battle/blob/snowball-smash/store/2_privacy_policy.md",
+  "support_url": "https://github.com/imcdigitalstudio/wake-battle/blob/snowball-smash/store/support.md",
+  "category": "GAMES",
+  "sub1": "GAMES_ARCADE",
+  "sub2": "GAMES_CASUAL",
+  "copyright": "2026 IMC DIGITAL STUDIO",
+  "keywords": "snowball,snow,roll,downhill,smash,crush,upgrade,winter,ice,launch,arcade,physics,ball,idle,jump",
+  "promo": "Roll a tiny snowball down the mountain, grow it into a giant and smash everything in its way!",
+  "description_file": "description.txt",
+  "review": {
+    "copy_contact_from": "com.imcdigitalstudio.launchaway",
+    "notes_file": "review_notes.txt"
+  },
+  "screenshots": {
+    "APP_IPHONE_67": "screenshots/iphone_6.9",
+    "APP_IPHONE_65": "screenshots/iphone_6.5"
+  },
+  "age": {
+    "advertising": true
+  },
+  "iaps": {
+    "review_screenshot": "screenshots/iphone_6.9/6.png",
+    "review_note": "Bought in the Shop (green cart button on the main screen). Restore is in the Shop and in Settings.",
+    "items": [
+      [
+        "ss_vip",
+        "VIP Pack",
+        "VIP Pack",
+        "No ads, 2x coins forever and all balls.",
+        "7.99"
+      ],
+      [
+        "ss_coin_doubler",
+        "Coin Doubler",
+        "Coin Doubler",
+        "Earn 2x coins on every roll, forever.",
+        "4.99"
+      ],
+      [
+        "ss_remove_ads",
+        "Remove Ads",
+        "Remove Ads",
+        "No banners and no ads between rolls.",
+        "2.99"
+      ],
+      [
+        "ss_all_balls",
+        "All Balls",
+        "All Balls",
+        "Unlock every ball look.",
+        "3.99"
+      ],
+      [
+        "ss_coins_small",
+        "5000 coins",
+        "5,000 Coins",
+        "A pack of 5,000 coins for upgrades.",
+        "0.99",
+        "CONSUMABLE"
+      ],
+      [
+        "ss_coins_big",
+        "40000 coins",
+        "40,000 Coins",
+        "A big pack of 40,000 coins.",
+        "4.99",
+        "CONSUMABLE"
+      ],
+      [
+        "ss_ball_ice",
+        "Ice Ball",
+        "Ice Ball",
+        "Unlock the Ice Ball look.",
+        "0.99"
+      ],
+      [
+        "ss_ball_candy",
+        "Candy Ball",
+        "Candy Ball",
+        "Unlock the Candy Ball look.",
+        "0.99"
+      ],
+      [
+        "ss_ball_emerald",
+        "Emerald Ball",
+        "Emerald Ball",
+        "Unlock the Emerald Ball look.",
+        "0.99"
+      ],
+      [
+        "ss_ball_lava",
+        "Lava Ball",
+        "Lava Ball",
+        "Unlock the Lava Ball look.",
+        "0.99"
+      ],
+      [
+        "ss_ball_galaxy",
+        "Galaxy Ball",
+        "Galaxy Ball",
+        "Unlock the Galaxy Ball look.",
+        "0.99"
+      ],
+      [
+        "ss_ball_gold",
+        "Gold Ball",
+        "Gold Ball",
+        "Unlock the Gold Ball look.",
+        "0.99"
+      ],
+      [
+        "ss_ball_diamond",
+        "Diamond Ball",
+        "Diamond Ball",
+        "Unlock the Diamond Ball look.",
+        "0.99"
+      ]
+    ]
+  }
+}
