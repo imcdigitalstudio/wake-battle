@@ -521,19 +521,22 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
 
   Widget _topBar() {
     final st = s.state;
+    final w = MediaQuery.sizeOf(context).width;
+    final b = w < 370 ? 38.0 : 46.0;
+    final gap = w < 370 ? 5.0 : 8.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
       child: Row(
         children: [
-          CoinPill(coins: st.coins, onTap: _openShop),
-          const Spacer(),
-          RoundIconButton(image: 'assets/items/gift_box.png', onTap: _daily, color: Palette.orange, dot: st.dailyReady(DateTime.now())),
-          const SizedBox(width: 8),
-          RoundIconButton(image: 'assets/items/snowflake.png', onTap: _openBalls, color: Palette.purple),
-          const SizedBox(width: 8),
-          RoundIconButton(image: 'assets/items/shopping_cart.png', onTap: _openShop, color: Palette.green),
-          const SizedBox(width: 8),
-          RoundIconButton(icon: Icons.settings, onTap: _openSettings, color: const Color(0xFF5C6F8A)),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: CoinPill(coins: st.coins, onTap: _openShop))),
+          SizedBox(width: gap),
+          RoundIconButton(image: 'assets/items/gift_box.png', onTap: _daily, color: Palette.orange, size: b, dot: st.dailyReady(DateTime.now())),
+          SizedBox(width: gap),
+          RoundIconButton(image: 'assets/items/snowflake.png', onTap: _openBalls, color: Palette.purple, size: b),
+          SizedBox(width: gap),
+          RoundIconButton(key: const ValueKey('shop'), image: 'assets/items/shopping_cart.png', onTap: _openShop, color: Palette.green, size: b),
+          SizedBox(width: gap),
+          RoundIconButton(icon: Icons.settings, onTap: _openSettings, color: const Color(0xFF5C6F8A), size: b),
         ],
       ),
     );

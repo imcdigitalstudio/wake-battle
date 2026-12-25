@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snowball_smash/main.dart';
 import 'package:snowball_smash/services.dart';
-import 'package:snowball_smash/shop_screen.dart';
 import 'package:snowball_smash/state.dart';
 
 /// Plays the game on a real phone or simulator: title, two rolls, an upgrade, the shop.
@@ -47,10 +46,16 @@ void main() {
     await _until(t, find.byKey(const ValueKey('play')));
     expect(s.state.runs, 2);
     expect(s.state.coins, greaterThan(0));
+    final before = s.state.level('launch');
     await t.tap(find.byKey(const ValueKey('up_launch')));
     await _wait(t, 600);
-    await t.pumpWidget(SnowballApp(services: s, home: ShopScreen(services: s)));
-    await _wait(t, 800);
+    // enough coins: the upgrade is bought; not enough: a pop-up offers a video
+    if (s.state.level('launch') == before && find.byIcon(Icons.close).evaluate().isNotEmpty) {
+      await t.tap(find.byIcon(Icons.close));
+      await _wait(t, 500);
+    }
+    await t.tap(find.byKey(const ValueKey('shop')));
+    await _until(t, find.text('VIP Pack'));
     expect(find.text('VIP Pack'), findsOneWidget);
   });
 }
