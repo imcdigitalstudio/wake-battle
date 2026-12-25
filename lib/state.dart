@@ -1,12 +1,10 @@
-import 'dart:math';
-
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catalog.dart';
-import 'levels.dart';
+import 'sim.dart';
 
-/// Turned on for test phones and screenshots: no ads, all cups open.
+/// Turned on for test phones and screenshots: no ads.
 const bool demoMode = bool.fromEnvironment('DEMO');
 
 String dayKey(DateTime d) => '${d.year}-${d.month}-${d.day}';
@@ -18,100 +16,132 @@ class GameState extends ChangeNotifier {
 
   static Future<GameState> load() async => GameState._(await SharedPreferences.getInstance());
 
-  int get level => (_p.getInt('level') ?? 1).clamp(1, levelCount);
-  int get best => _p.getInt('best') ?? 0;
+  int get coins => _p.getInt('coins') ?? Coins.start;
+  int get world => (_p.getInt('world') ?? 1).clamp(1, worlds.length);
+  int get topWorld => (_p.getInt('topWorld') ?? 1).clamp(1, worlds.length);
+  int get runs => _p.getInt('runs') ?? 0;
   bool get sound => _p.getBool('sound') ?? true;
   bool get haptics => _p.getBool('haptics') ?? true;
-  bool get noAds => demoMode || (_p.getBool('noAds') ?? false);
-  String get cup => _p.getString('cup') ?? cupStyles.first.id;
-  int get coins => _p.getInt('coins') ?? Coins.start;
-  int get wins => _p.getInt('wins') ?? 0;
   bool get tutorialDone => _p.getBool('tutorialDone') ?? false;
   String? get dailyDone => _p.getString('dailyDone');
-  int get streak => _p.getInt('streak') ?? 0;
-  int get freeHints => _p.getInt('freeHints') ?? 0;
-
-  /// The week number, counted from a Monday, so the weekly goal starts again each Monday.
-  static int weekOf(DateTime d) => DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(2024, 1, 1)).inDays ~/ 7;
-  int get _week => weekOf(DateTime.now());
-  int get weekServed => (_p.getInt('week') ?? -1) == _week ? (_p.getInt('weekServed') ?? 0) : 0;
-  bool get weekClaimed => (_p.getInt('weekClaimed') ?? -1) == _week;
-  bool get weekReady => !weekClaimed && weekServed >= Coins.weeklyGoal;
-
+  String get ball => _p.getString('ball') ?? balls.first.id;
   Set<String> get owned => (_p.getStringList('owned') ?? const []).toSet();
+  Set<String> get ballsOwned => (_p.getStringList('ballsOwned') ?? const []).toSet();
+  bool get allWorldsDone => _p.getBool('allDone') ?? false;
 
-  CupStyle get cupData => cupStyles.firstWhere((c) => c.id == cup, orElse: () => cupStyles.first);
+  bool get noAds => demoMode || owned.contains(Products.removeAds) || owned.contains(Products.vip);
+  bool get doubler => owned.contains(Products.doubler) || owned.contains(Products.vip);
 
-  bool ownsCup(CupStyle c) => demoMode || c.free || owned.contains(c.productId) || owned.contains(Products.allCups) || owned.contains(Products.everything);
+  int level(String upgradeId) => _p.getInt('up_$upgradeId') ?? 0;
+  Map<String, int> get levels => {for (final u in upgrades) u.id: level(u.id)};
+  BallStats get stats => BallStats.fromLevels(levels, doubler: doubler);
 
-  bool dailyDoneToday(DateTime now) => dailyDone == dayKey(now);
+  /// Best distance in a world, in metres.
+  int best(int w) => _p.getInt('best_$w') ?? 0;
 
-  Future<void> _set(Future<bool> f) async {
-    await f;
-    notifyListeners();
+  bool ownsBall(BallSkin b) =>
+      demoMode || b.free || ballsOwned.contains(b.id) || owned.contains(Products.allBalls) || owned.contains(Products.vip) || (b.productId != null && owned.contains(b.productId));
+
+  bool dailyReady(DateTime now) => dailyDone != dayKey(now);
+
+  Future<void> _done() async => notifyListeners();
+
+  Future<void> addCoins(int n) async {
+    await _p.setInt('coins', (coins + n).clamp(0, 999999999));
+    await _done();
   }
-
-  /// Saves a won level. Returns true when this win earned a free hint.
-  Future<bool> finishLevel(int n) async {
-    await _p.setInt('wins', wins + 1);
-    final s = streak + 1;
-    await _p.setInt('streak', s);
-    final gift = s % Coins.streakForHint == 0;
-    if (gift) await _p.setInt('freeHints', freeHints + 1);
-    if (n > best) await _p.setInt('best', n);
-    await _set(_p.setInt('level', (n + 1).clamp(1, levelCount)));
-    return gift;
-  }
-
-  /// The win streak ends when a level is restarted or left before it is won.
-  Future<void> endStreak() async {
-    if (streak == 0) return;
-    await _set(_p.setInt('streak', 0));
-  }
-
-  Future<void> useFreeHint() => _set(_p.setInt('freeHints', max(0, freeHints - 1)));
-
-  Future<void> addServed(int n) async {
-    await _p.setInt('weekServed', weekServed + n);
-    await _set(_p.setInt('week', _week));
-  }
-
-  /// Opens the weekly prize box. Returns the coins won, or 0.
-  Future<int> claimWeekly() async {
-    if (!weekReady) return 0;
-    await _p.setInt('weekClaimed', _week);
-    await addCoins(Coins.weeklyPrize);
-    return Coins.weeklyPrize;
-  }
-
-  Future<void> finishDaily(DateTime now) async {
-    await _p.setInt('wins', wins + 1);
-    await _set(_p.setString('dailyDone', dayKey(now)));
-  }
-
-  Future<void> addCoins(int n) => _set(_p.setInt('coins', (coins + n).clamp(0, 999999)));
 
   /// Takes [n] coins. Returns false when there are not enough.
   Future<bool> spend(int n) async {
     if (coins < n) return false;
-    await _set(_p.setInt('coins', coins - n));
+    await _p.setInt('coins', coins - n);
+    await _done();
     return true;
   }
 
-  Future<void> setLevel(int n) => _set(_p.setInt('level', n.clamp(1, levelCount)));
-  Future<void> setSound(bool v) => _set(_p.setBool('sound', v));
-  Future<void> setHaptics(bool v) => _set(_p.setBool('haptics', v));
-  Future<void> useCup(String id) => _set(_p.setString('cup', id));
-  Future<void> setTutorialDone() => _set(_p.setBool('tutorialDone', true));
-  bool tipSeen(String name) => demoMode || (_p.getBool('tip_$name') ?? false);
-  Future<void> setTipSeen(String name) => _set(_p.setBool('tip_$name', true));
+  Future<bool> buyUpgrade(Upgrade u) async {
+    final l = level(u.id);
+    if (l >= Upgrade.maxLevel) return false;
+    if (!await spend(u.price(l))) return false;
+    await _p.setInt('up_${u.id}', l + 1);
+    await _done();
+    return true;
+  }
 
-  Future<void> grant(String productId) async {
-    final o = owned..add(productId);
-    await _p.setStringList('owned', o.toList());
-    if (productId == Products.removeAds || productId == Products.everything) {
-      await _p.setBool('noAds', true);
+  /// A free level, for a watched video.
+  Future<void> freeUpgrade(Upgrade u) async {
+    final l = level(u.id);
+    if (l >= Upgrade.maxLevel) return;
+    await _p.setInt('up_${u.id}', l + 1);
+    await _done();
+  }
+
+  /// Saves a finished run. Returns true when it was a new best.
+  Future<bool> saveRun(int w, int metres, bool finished) async {
+    await _p.setInt('runs', runs + 1);
+    final newBest = metres > best(w);
+    if (newBest) await _p.setInt('best_$w', metres);
+    if (finished) {
+      if (w >= worlds.length) {
+        await _p.setBool('allDone', true);
+      } else {
+        await _p.setInt('world', w + 1);
+        if (w + 1 > topWorld) await _p.setInt('topWorld', w + 1);
+      }
     }
-    notifyListeners();
+    await _done();
+    return newBest;
+  }
+
+  Future<void> setWorld(int w) async {
+    await _p.setInt('world', w.clamp(1, topWorld));
+    await _done();
+  }
+
+  Future<void> claimDaily(DateTime now, int amount) async {
+    await _p.setString('dailyDone', dayKey(now));
+    await addCoins(amount);
+  }
+
+  Future<void> setSound(bool v) async {
+    await _p.setBool('sound', v);
+    await _done();
+  }
+
+  Future<void> setHaptics(bool v) async {
+    await _p.setBool('haptics', v);
+    await _done();
+  }
+
+  Future<void> setTutorialDone() async {
+    await _p.setBool('tutorialDone', true);
+    await _done();
+  }
+
+  Future<void> useBall(String id) async {
+    await _p.setString('ball', id);
+    await _done();
+  }
+
+  Future<bool> buyBallWithCoins(BallSkin b) async {
+    if (ownsBall(b)) return true;
+    if (!await spend(b.coins)) return false;
+    await _p.setStringList('ballsOwned', (ballsOwned..add(b.id)).toList());
+    await useBall(b.id);
+    return true;
+  }
+
+  /// A store purchase came in.
+  Future<void> grant(String productId) async {
+    final pack = Products.coinPacks[productId];
+    if (pack != null) {
+      await addCoins(pack);
+      return;
+    }
+    await _p.setStringList('owned', (owned..add(productId)).toList());
+    for (final b in balls) {
+      if (b.productId == productId) await useBall(b.id);
+    }
+    await _done();
   }
 }

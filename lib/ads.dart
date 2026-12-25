@@ -11,17 +11,20 @@ import 'state.dart';
 /// nothing. Before upload, put the real IDs from your AdMob account here,
 /// and the real app IDs in AndroidManifest.xml and ios/Runner/Info.plist.
 class AdIds {
-  // Real AdMob IDs on the iPhone release build. Android and test runs keep
-  // Google's test IDs until the Android AdMob app is made.
-  static bool get _real => kReleaseMode && Platform.isIOS;
+  // Real AdMob IDs on the iPhone release build, once they are filled in below.
+  // Android and test runs keep Google's test IDs.
+  static const _iosBanner = String.fromEnvironment('AD_BANNER');
+  static const _iosInter = String.fromEnvironment('AD_INTER');
+  static const _iosReward = String.fromEnvironment('AD_REWARD');
+  static bool get _real => kReleaseMode && Platform.isIOS && _iosBanner.isNotEmpty;
   static String get banner => _real
-      ? 'ca-app-pub-5868009323790590/6446193965'
+      ? _iosBanner
       : Platform.isIOS ? 'ca-app-pub-3940256099942544/2934735716' : 'ca-app-pub-3940256099942544/6300978111';
   static String get interstitial => _real
-      ? 'ca-app-pub-5868009323790590/9525809561'
+      ? _iosInter
       : Platform.isIOS ? 'ca-app-pub-3940256099942544/4411468910' : 'ca-app-pub-3940256099942544/1033173712';
   static String get rewarded => _real
-      ? 'ca-app-pub-5868009323790590/6477983551'
+      ? _iosReward
       : Platform.isIOS ? 'ca-app-pub-3940256099942544/1712485313' : 'ca-app-pub-3940256099942544/5224354917';
 }
 
@@ -86,14 +89,14 @@ class Ads {
     );
   }
 
-  /// After a win. Shows a short ad every 3 wins from level 6, at most once
-  /// every 90 seconds. Calls [then] when the player can go on.
-  void afterWin(int level, VoidCallback then) {
+  /// After a run. Shows a short ad every 3 runs from run 6, at most once
+  /// every 2 minutes. Calls [then] when the player can go on.
+  void afterRun(int runs, VoidCallback then) {
     final ad = _inter;
-    // Fair ads: never during a level, only every 3rd win from level 6, at least 2 minutes apart,
+    // Fair ads: never during a run, only every 3rd run from run 6, at least 2 minutes apart,
     // and not right after the player chose to watch a video.
     final now = DateTime.now();
-    final due = level >= 6 && state.wins % 3 == 0 && now.difference(_lastInter).inSeconds > 120 && now.difference(_lastReward).inSeconds > 120;
+    final due = runs >= 6 && runs % 3 == 0 && now.difference(_lastInter).inSeconds > 120 && now.difference(_lastReward).inSeconds > 120;
     if (!_ready || state.noAds || ad == null || !due) {
       then();
       return;

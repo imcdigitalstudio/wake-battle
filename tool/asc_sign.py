@@ -49,7 +49,10 @@ def create(key_id, issuer, p8, bundle, out):
     found = call(tok, 'GET', '/bundleIds?' + urllib.parse.urlencode({'filter[identifier]': bundle}))['data']
     found = [d for d in found if d['attributes']['identifier'] == bundle]
     if not found:
-        fail(f'bundle ID {bundle} not registered')
+        # first build of a new app: register its bundle ID
+        made = call(tok, 'POST', '/bundleIds', {'data': {'type': 'bundleIds', 'attributes': {
+            'identifier': bundle, 'name': bundle.split('.')[-1], 'platform': 'IOS'}}})['data']
+        found = [made]
     bid, team = found[0]['id'], found[0]['attributes']['seedId']
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
