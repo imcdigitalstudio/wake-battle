@@ -1,0 +1,76 @@
+{
+  "bundle": "com.imcdigitalstudio.fridgerestock",
+  "name": "Fridge Restock: Sort & Fill",
+  "subtitle": "Organize food in sets of 3",
+  "privacy_url": "https://github.com/imcdigitalstudio/wake-battle/blob/fridge-restock/store/2_privacy_policy.md",
+  "support_url": "https://github.com/imcdigitalstudio/wake-battle/blob/fridge-restock/store/support.md",
+  "category": "GAMES",
+  "sub1": "GAMES_PUZZLE",
+  "sub2": "GAMES_CASUAL",
+  "copyright": "2026 IMC DIGITAL STUDIO",
+  "keywords": "fridge,organize,sort,restock,match 3,food,tidy,asmr,goods,triple,kitchen,fill,grocery,relax",
+  "promo": "Sort the foods in your fridge, match 3 of a kind and make it neat. Calm, tidy and so satisfying!",
+  "description_file": "description.txt",
+  "review": {
+    "copy_contact_from": "com.imcdigitalstudio.launchaway",
+    "notes_file": "review_notes.txt"
+  },
+  "screenshots": {
+    "APP_IPHONE_67": "screenshots/iphone_6.9",
+    "APP_IPHONE_65": "screenshots/iphone_6.5"
+  },
+  "age": {
+    "advertising": true
+  },
+  "iaps": {
+    "review_screenshot": "screenshots/iphone_6.9/6.png",
+    "review_note": "Bought in the Shop (Shop button on the home screen). Restore is in the Shop and in Settings.",
+    "items": [
+      [
+        "fr_vip",
+        "VIP Pack",
+        "VIP Pack",
+        "No ads and every fridge colour, forever.",
+        "6.99"
+      ],
+      [
+        "fr_remove_ads",
+        "Remove Ads",
+        "Remove Ads",
+        "No banners and no ads between levels.",
+        "2.99"
+      ],
+      [
+        "fr_all_themes",
+        "All Fridges",
+        "All Fridge Colours",
+        "Unlock every fridge colour.",
+        "2.99"
+      ],
+      [
+        "fr_coins_small",
+        "1000 coins",
+        "1,000 Coins",
+        "A pack of 1,000 coins for helpers.",
+        "0.99",
+        "CONSUMABLE"
+      ],
+      [
+        "fr_coins_medium",
+        "6000 coins",
+        "6,000 Coins",
+        "A pack of 6,000 coins for helpers.",
+        "4.99",
+        "CONSUMABLE"
+      ],
+      [
+        "fr_coins_big",
+        "15000 coins",
+        "15,000 Coins",
+        "A big pack of 15,000 coins.",
+        "9.99",
+        "CONSUMABLE"
+      ]
+    ]
+  }
+}

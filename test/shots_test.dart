@@ -14,6 +14,8 @@ import 'package:fridge_restock/state.dart';
 import 'package:fridge_restock/home_screen.dart';
 
 const outDir = String.fromEnvironment('SHOTS', defaultValue: '/tmp/fr_shots');
+const shotW = int.fromEnvironment('SHOT_W', defaultValue: 390);
+const shotH = int.fromEnvironment('SHOT_H', defaultValue: 844);
 
 Future<void> loadFonts() async {
   final l = FontLoader('Inter');
@@ -34,7 +36,7 @@ final shotKey = GlobalKey();
 Future<void> shot(WidgetTester t, String name) async {
   await t.runAsync(() async {
     final ro = shotKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
-    final img = await ro.toImage(pixelRatio: 2);
+    final img = await ro.toImage(pixelRatio: 3);
     final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
     Directory(outDir).createSync(recursive: true);
     File('$outDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
@@ -67,7 +69,7 @@ void main() {
   setUpAll(loadFonts);
 
   testWidgets('screens', (t) async {
-    t.view.physicalSize = const Size(390, 844) * 3;
+    t.view.physicalSize = Size(shotW.toDouble(), shotH.toDouble()) * 3;
     t.view.devicePixelRatio = 3;
     final s = await services({'coins': 640, 'level': 12});
     await t.pumpWidget(wrap(s, HomeScreen(services: s)));
