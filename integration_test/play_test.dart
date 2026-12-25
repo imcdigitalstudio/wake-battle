@@ -58,8 +58,11 @@ void main() {
     await _until(t, find.byKey(const ValueKey('next')));
     expect(s.state.level, 3);
     await t.tap(find.byKey(const ValueKey('next')));
-    await _until(t, find.byKey(const ValueKey('home')));
+    // let the next level finish opening before going home
+    await _wait(t, 2500);
+    await _until(t, find.byKey(const ValueKey('box_0')));
     await t.tap(find.byKey(const ValueKey('home')));
+    await _wait(t, 1500);
     await _until(t, find.byKey(const ValueKey('shop')));
     await t.tap(find.byKey(const ValueKey('shop')));
     await _until(t, find.text('VIP Pack'));
