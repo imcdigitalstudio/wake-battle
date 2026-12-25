@@ -1,1 +1,1 @@
-review testflight
+tfstatus

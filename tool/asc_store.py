@@ -546,8 +546,21 @@ def s_testflight():
     return f'internal TestFlight group ready with the account holder (all builds: {g["attributes"].get("hasAccessToAllBuilds")})'
 
 
+def s_tfstatus():
+    out = []
+    for g in all_pages(f'/v1/apps/{APP}/betaGroups?limit=50'):
+        ts = all_pages(f'/v1/betaGroups/{g["id"]}/betaTesters?limit=50')
+        out.append(f'group internal={g["attributes"].get("isInternalGroup")} testers={len(ts)} states=' +
+                   ','.join(str(t['attributes'].get('state')) + '/' + str(t['attributes'].get('inviteType')) for t in ts))
+    for b in all_pages(f'/v1/builds?filter[app]={APP}&limit=5'):
+        d = get(f'/v1/builds/{b["id"]}/buildBetaDetail')['data']['attributes']
+        out.append(f'build {b["attributes"]["version"]} processing={b["attributes"].get("processingState")} '
+                   f'expired={b["attributes"].get("expired")} internal={d.get("internalBuildState")} encryption={b["attributes"].get("usesNonExemptEncryption")}')
+    return ' | '.join(out)
+
+
 fns = {'addsubs': s_addsubs, 'addiaps': s_addiaps, 'info': s_info, 'age': s_age, 'version': s_version, 'review': s_review, 'shots': s_shots, 'price': s_price, 'avail': s_avail,
-       'rights': s_rights, 'subs': s_subs, 'iap': s_iap, 'build': s_build, 'status': s_status, 'testflight': s_testflight}
+       'rights': s_rights, 'subs': s_subs, 'iap': s_iap, 'build': s_build, 'status': s_status, 'testflight': s_testflight, 'tfstatus': s_tfstatus}
 fails = 0
 for s in steps:
     try:
