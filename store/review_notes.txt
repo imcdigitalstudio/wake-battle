@@ -1,5 +1,18 @@
-Pour Café is a drink sort puzzle. Tap a cup, then another cup, to pour. Fill a cup with 4 layers of one drink to serve it; serve every drink to win the level. No login, no account.
+1. SCREEN RECORDING: attached to our reply in App Review and in the Attachment field (recorded on iPhone, latest iOS). It starts at app launch and shows playing levels, the Shop, a purchase sheet and Restore.
 
-The Shop (button on the home screen) sells cup styles and Remove Ads as one-time, non-consumable purchases; Restore is in the Shop and in Settings. There are no coin packs or random rewards to buy. Coins are earned only by playing.
+2. PURPOSE AND AUDIENCE: Pour Café is a casual drink sort puzzle game for adults and older kids who like calm brain puzzles. The player pours drinks between cups until each cup holds one drink. It offers a relaxing, offline way to pass a few minutes and train focus. There is no timer, no lives and no waiting.
 
-Ads: Google AdMob banner, an ad between some levels, and optional rewarded videos the player chooses to watch (for an undo, hint or extra cup). Ad content is set to family-safe (rated G). A consent form shows where required.
+3. HOW TO USE: No login, no account, no sample files needed. Open the app and tap "Play Level 1". Tap a cup, then tap another cup to pour the top drink. You can pour onto the same drink or into an empty cup. Fill a cup with 4 layers of one drink to serve it; serve every drink to win the level. Undo, Hint and Add cup buttons help when stuck. The home screen also has the Daily puzzle, the Shop and Settings.
+
+4. EXTERNAL SERVICES: Google AdMob (banner ads, an ad between some levels, optional rewarded videos the player chooses to watch for an undo, hint or extra cup; ad content set to family-safe rated G) with Google's User Messaging Platform consent form; Apple In-App Purchase (StoreKit) for the Shop. No servers of our own, no AI services, no data providers, no sign-in services.
+
+5. REGIONS: The app works the same in all regions. The only difference is Google's ad consent form, which shows only where the law requires it (for example the EEA and UK).
+
+6. REGULATED INDUSTRY / THIRD-PARTY MATERIAL: Not applicable. All art, levels and sounds are our own; no licensed brands or characters.
+
+7. IN-APP PURCHASES (all one-time, non-consumable; Shop button on the home screen; Restore is in the Shop and in Settings):
+- Everything + No ads: all cup styles and no ads
+- All cups: unlock every cup style
+- Remove ads: no banner or between-level ads (rewarded videos stay optional)
+- 8 single cup styles: Round Bottle, Mason Jar, Tulip Glass, Square Glass, Hourglass, Goblet, Milk Bottle, Tea Cup
+Cup styles only change how the cups look. There are no coin packs, no random rewards and no gameplay advantages to buy. Coins are earned only by playing.

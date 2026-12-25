@@ -518,8 +518,36 @@ def s_addiaps():
     return f'{out.count("ok")} of {len(out)} shop items added for review; ' + '; '.join(o for o in out if o != 'ok')
 
 
+def s_testflight():
+    """Internal TestFlight group with the account holder, so they can install the build on their own iPhone."""
+    groups = all_pages(f'/v1/apps/{APP}/betaGroups?limit=50')
+    g = next((x for x in groups if x['attributes'].get('isInternalGroup')), None)
+    if not g:
+        g = call('POST', '/v1/betaGroups', {'data': {'type': 'betaGroups', 'attributes': {
+            'name': 'Owner', 'isInternalGroup': True, 'hasAccessToAllBuilds': True},
+            'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})['data']
+    users = all_pages('/v1/users?limit=50')
+    owner = next((u for u in users if 'ACCOUNT_HOLDER' in (u['attributes'].get('roles') or [])), None)
+    if not owner:
+        raise ApiError('no account holder found')
+    a = owner['attributes']
+    testers = all_pages('/v1/betaTesters?' + urllib.parse.urlencode({'filter[email]': a['username'], 'limit': 5}))
+    if testers:
+        try:
+            call('POST', f'/v1/betaGroups/{g["id"]}/relationships/betaTesters',
+                 {'data': [{'type': 'betaTesters', 'id': testers[0]['id']}]})
+        except ApiError as e:
+            if '409' not in str(e):
+                raise
+    else:
+        call('POST', '/v1/betaTesters', {'data': {'type': 'betaTesters', 'attributes': {
+            'email': a['username'], 'firstName': a.get('firstName') or 'Owner', 'lastName': a.get('lastName') or 'Owner'},
+            'relationships': {'betaGroups': {'data': [{'type': 'betaGroups', 'id': g['id']}]}}}})
+    return f'internal TestFlight group ready with the account holder (all builds: {g["attributes"].get("hasAccessToAllBuilds")})'
+
+
 fns = {'addsubs': s_addsubs, 'addiaps': s_addiaps, 'info': s_info, 'age': s_age, 'version': s_version, 'review': s_review, 'shots': s_shots, 'price': s_price, 'avail': s_avail,
-       'rights': s_rights, 'subs': s_subs, 'iap': s_iap, 'build': s_build, 'status': s_status}
+       'rights': s_rights, 'subs': s_subs, 'iap': s_iap, 'build': s_build, 'status': s_status, 'testflight': s_testflight}
 fails = 0
 for s in steps:
     try:
