@@ -177,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      ChunkyButton(width: 120 * k, height: 50, color: Palette.orange, onTap: () => openShop(context, s), child: OutlinedText('Shop', size: 20 * k)),
+                      ChunkyButton(key: const ValueKey('shop'), width: 120 * k, height: 50, color: Palette.orange, onTap: () => openShop(context, s), child: OutlinedText('Shop', size: 20 * k)),
                       const SizedBox(width: 14),
                       ChunkyButton(width: 120 * k, height: 50, color: Palette.purple, onTap: () => openShop(context, s, themes: true), child: OutlinedText('Fridges', size: 20 * k)),
                     ],

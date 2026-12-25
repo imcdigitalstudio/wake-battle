@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fridge_restock/game_screen.dart';
 import 'package:fridge_restock/main.dart';
 import 'package:fridge_restock/services.dart';
-import 'package:fridge_restock/shop_screen.dart';
 import 'package:fridge_restock/state.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,8 +57,12 @@ void main() {
     await _solve(t);
     await _until(t, find.byKey(const ValueKey('next')));
     expect(s.state.level, 3);
-    await t.pumpWidget(FridgeApp(services: s, home: ShopScreen(services: s)));
-    await _wait(t, 800);
+    await t.tap(find.byKey(const ValueKey('next')));
+    await _until(t, find.byKey(const ValueKey('home')));
+    await t.tap(find.byKey(const ValueKey('home')));
+    await _until(t, find.byKey(const ValueKey('shop')));
+    await t.tap(find.byKey(const ValueKey('shop')));
+    await _until(t, find.text('VIP Pack'));
     expect(find.text('VIP Pack'), findsOneWidget);
   });
 }

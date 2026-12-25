@@ -418,7 +418,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
         children: [
           Row(
             children: [
-              RoundIconButton(icon: Icons.home_rounded, onTap: () => Navigator.pop(context), color: const Color(0xFF6E86A6), size: 42),
+              RoundIconButton(key: const ValueKey('home'), icon: Icons.home_rounded, onTap: () => Navigator.pop(context), color: const Color(0xFF6E86A6), size: 42),
               const Spacer(),
               OutlinedText(restock != null ? 'Restock time!' : 'Level ${widget.level}', size: 26),
               const Spacer(),
