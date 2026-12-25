@@ -2,41 +2,32 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'catalog.dart';
-import 'game_screen.dart';
 import 'home_screen.dart';
 import 'services.dart';
 import 'state.dart';
 
-/// Starts straight in a level, for test phones and screenshots.
-const int startLevel = int.fromEnvironment('START_LEVEL');
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
+  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
   final state = await GameState.load();
   final services = Services(state);
-  runApp(PourCafeApp(services: services));
-  // Sounds, ads and shop start after the first screen shows.
+  runApp(FridgeApp(services: services));
   await services.sfx.init();
   services.ads.init();
   services.store.init();
 }
 
-class PourCafeApp extends StatelessWidget {
-  const PourCafeApp({super.key, required this.services, this.home});
+class FridgeApp extends StatelessWidget {
+  const FridgeApp({super.key, required this.services, this.home});
   final Services services;
   final Widget? home;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Pour Café',
+    title: 'Fridge Restock',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: Palette.brown),
-      fontFamily: 'Inter',
-      useMaterial3: true,
-    ),
-    home: home ?? (startLevel > 0 ? GameScreen(services: services, levelNumber: startLevel) : HomeScreen(services: services)),
+    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Palette.blue), fontFamily: 'Inter', useMaterial3: true),
+    home: home ?? HomeScreen(services: services),
   );
 }

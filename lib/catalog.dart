@@ -1,114 +1,66 @@
 import 'package:flutter/painting.dart';
 
-/// Store product IDs. Make these same IDs in Google Play Console and
-/// App Store Connect when you upload. All are bought once and kept.
+/// Store product IDs. The same IDs are made in App Store Connect.
 class Products {
-  static const allCups = 'pc_all_cups'; // all cup styles, $4.99
-  static const removeAds = 'pc_remove_ads'; // $2.99
-  static const everything = 'pc_everything'; // all cups + no ads, $6.99
+  static const removeAds = 'fr_remove_ads'; // $2.99, kept forever
+  static const allThemes = 'fr_all_themes'; // $2.99, kept forever
+  static const vip = 'fr_vip'; // $6.99, kept forever: no ads + all fridges
+  static const coinsSmall = 'fr_coins_small'; // $0.99, used up: 1,000 coins
+  static const coinsMedium = 'fr_coins_medium'; // $4.99, used up: 6,000 coins
+  static const coinsBig = 'fr_coins_big'; // $9.99, used up: 15,000 coins
 
-  static Set<String> get all => {
-    allCups,
-    removeAds,
-    everything,
-    for (final c in cupStyles)
-      if (!c.free) c.productId,
-  };
+  static const consumable = {coinsSmall, coinsMedium, coinsBig};
+  static const coinPacks = {coinsSmall: 1000, coinsMedium: 6000, coinsBig: 15000};
+
+  static Set<String> get all => {removeAds, allThemes, vip, coinsSmall, coinsMedium, coinsBig};
 }
 
-class Drink {
-  const Drink(this.id, this.name, this.color, this.light, {this.pearls = false});
+/// A fridge colour.
+class FridgeTheme {
+  const FridgeTheme(this.id, this.name, this.body, this.inside, this.edge, {this.coins = 0});
   final String id;
   final String name;
-  final Color color;
-  final Color light; // the top of the layer, a little lighter
-  final bool pearls; // boba pearls drawn inside
-  String get image => 'assets/drinks/$id.png';
+  final Color body;
+  final Color inside;
+  final Color edge;
+  final int coins;
+  bool get free => coins == 0;
 }
 
-/// The 9 drinks. Every drink has its own clear color.
-const drinks = [
-  Drink('matcha-latte', 'Matcha Latte', Color(0xFF4F9A1E), Color(0xFF86CB45)),
-  Drink('strawberry-milk', 'Strawberry Milk', Color(0xFFEC4F82), Color(0xFFFF8DB2)),
-  Drink('passionfruit-tea', 'Passionfruit Tea', Color(0xFFF06200), Color(0xFFFF9A2A)),
-  Drink('butterfly-pea-tea', 'Butterfly Pea Tea', Color(0xFF1F3FD0), Color(0xFF4C74F6)),
-  Drink('vanilla-latte', 'Vanilla Latte', Color(0xFFEBD3A0), Color(0xFFFFF0CF)),
-  Drink('caramel-macchiato', 'Caramel Macchiato', Color(0xFFD5870A), Color(0xFFF4B536)),
-  Drink('cold-brew', 'Cold Brew', Color(0xFF2B160A), Color(0xFF5A3620)),
-  Drink('brown-sugar-boba', 'Brown Sugar Boba', Color(0xFFAA6C36), Color(0xFFD39A60), pearls: true),
-  Drink('berry-latte', 'Berry Latte', Color(0xFF7B36C4), Color(0xFFA56AE8)),
+const themes = [
+  FridgeTheme('white', 'Classic White', Color(0xFFF7F9FC), Color(0xFFEAF4FB), Color(0xFFC9D6E3)),
+  FridgeTheme('mint', 'Mint Retro', Color(0xFFBFEBDD), Color(0xFFEFFBF6), Color(0xFF79C7AE), coins: 2000),
+  FridgeTheme('pink', 'Pink Retro', Color(0xFFFFC9DA), Color(0xFFFFF1F6), Color(0xFFF08DAF), coins: 3500),
+  FridgeTheme('butter', 'Butter Yellow', Color(0xFFFFE9A8), Color(0xFFFFFBEA), Color(0xFFE8C25A), coins: 5000),
+  FridgeTheme('sky', 'Sky Blue', Color(0xFFBFE2FF), Color(0xFFF0F8FF), Color(0xFF6FB3EE), coins: 7000),
+  FridgeTheme('steel', 'Steel', Color(0xFF9AA6B2), Color(0xFFE9EEF2), Color(0xFF66727F), coins: 10000),
 ];
 
-class CupStyle {
-  const CupStyle(this.number, this.name, {this.free = false, this.fallbackPrice = r'$0.99'});
-  final int number; // picture cupNN.png
-  final String name;
-  final bool free;
-  final String fallbackPrice;
-  String get id => 'cup${number.toString().padLeft(2, '0')}';
-  String get productId => 'pc_$id';
-  String get image => 'assets/cups/$id.png';
-}
-
-const cupStyles = [
-  CupStyle(1, 'Tall Glass', free: true),
-  CupStyle(7, 'Ribbed Glass', free: true),
-  CupStyle(9, 'Milk Bottle'),
-  CupStyle(3, 'Mason Jar'),
-  CupStyle(4, 'Tulip Glass'),
-  CupStyle(6, 'Hourglass'),
-  CupStyle(2, 'Round Bottle'),
-  CupStyle(8, 'Goblet'),
-  CupStyle(5, 'Square Glass'),
-  CupStyle(10, 'Tea Cup'),
-];
-
-class World {
-  const World(this.number, this.name, {this.dark = false});
-  final int number;
-  final String name;
-  final bool dark; // the picture is dark, so light text reads better
-  String get image => 'assets/backgrounds/bg${number.toString().padLeft(2, '0')}.jpg';
-}
-
-/// One café for every 100 levels.
-const worlds = [
-  World(1, 'Cozy Café'),
-  World(2, 'Matcha House'),
-  World(3, 'Boba Shop'),
-  World(4, 'Beach Stand'),
-  World(5, 'Rooftop Night', dark: true),
-  World(6, 'Winter Café', dark: true),
-  World(7, 'Garden Café'),
-  World(8, 'Coffee Roastery', dark: true),
-  World(9, 'Ice Cream Parlour'),
-  World(10, 'Fruit Market'),
-];
-
-World worldFor(int level) => worlds[((level - 1) ~/ 100).clamp(0, worlds.length - 1)];
+FridgeTheme themeById(String id) => themes.firstWhere((t) => t.id == id, orElse: () => themes.first);
 
 /// What helpers cost in coins, and what players earn.
 class Coins {
   static const start = 300;
-  static const win = 25;
-  static const hardWin = 50; // double coins on hard levels
-  static const weeklyPrize = 500;
-  static const daily = 100;
-  static const undo = 50;
-  static const hint = 100;
-  static const extraCup = 200;
-  static const freeUndosPerLevel = 3;
-  static const streakForHint = 3; // win this many in a row for a free hint
-  static const weeklyGoal = 100; // drinks to serve in a week
+  static const win = 20;
+  static const restock = 60;
+  static const daily = 150;
+  static const hint = 80;
+  static const shuffle = 120;
+  static const time = 150;
+  static const undo = 40;
+  static const extraSeconds = 30;
 }
 
 class Palette {
-  static const brown = Color(0xFF6B3E26);
-  static const deep = Color(0xFF3E2316);
-  static const cream = Color(0xFFFFF4E2);
-  static const caramel = Color(0xFFE0A21F);
+  static const navy = Color(0xFF1C3557);
+  static const deep = Color(0xFF10233F);
+  static const blue = Color(0xFF2F80ED);
+  static const sky = Color(0xFF7CC6FF);
+  static const ice = Color(0xFFEAF6FF);
   static const gold = Color(0xFFFFC53D);
-  static const pink = Color(0xFFFF6F91);
-  static const green = Color(0xFF3FB56A);
-  static const soft = Color(0xFF8C6A55);
+  static const orange = Color(0xFFFF8A1F);
+  static const green = Color(0xFF2DBE6C);
+  static const red = Color(0xFFFF4D4D);
+  static const purple = Color(0xFF7B5CFF);
+  static const peach = Color(0xFFFFE3C8);
 }

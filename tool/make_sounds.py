@@ -3,80 +3,60 @@ import sys, wave
 import numpy as np
 SR = 44100
 out = sys.argv[1]
-rng = np.random.default_rng(7)
+rng = np.random.default_rng(5)
 
 def env(n, a=0.005, r=0.2):
     t = np.arange(n) / SR
-    e = np.minimum(t / a, 1.0) * np.exp(-t / r)
-    return e
+    return np.minimum(t / a, 1.0) * np.exp(-t / r)
 
 def tone(f, dur, r=0.25, a=0.004, harm=(1, 0.35, 0.12)):
     n = int(SR * dur); t = np.arange(n) / SR
-    s = sum(w * np.sin(2 * np.pi * f * (k + 1) * t) for k, w in enumerate(harm))
-    return s * env(n, a, r)
-
-def save(name, s, vol=0.8):
-    s = s / (np.abs(s).max() + 1e-9) * vol
-    pcm = (s * 32767).astype(np.int16)
-    with wave.open(f'{out}/{name}.wav', 'wb') as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
+    return sum(w * np.sin(2 * np.pi * f * (k + 1) * t) for k, w in enumerate(harm)) * env(n, a, r)
 
 def lowpass(x, k):
     return np.convolve(x, np.ones(k) / k, mode='same')
 
-# tap: soft glass tick
-n = int(SR * 0.09); t = np.arange(n) / SR
-save('tap', (np.sin(2*np.pi*2400*t) * 0.6 + np.sin(2*np.pi*3700*t) * 0.3) * env(n, 0.001, 0.018), 0.55)
+def save(name, s, vol=0.8):
+    s = s / (np.abs(s).max() + 1e-9) * vol
+    with wave.open(f'{out}/{name}.wav', 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((s * 32767).astype(np.int16).tobytes())
 
-# pour: gentle liquid sound with small bubbles
-dur = 0.75; n = int(SR * dur); t = np.arange(n) / SR
-noise = lowpass(rng.standard_normal(n), 18) * 0.5
-bub = np.zeros(n)
-for _ in range(14):
-    st = rng.integers(0, n - 4000); f = rng.uniform(500, 1100)
-    m = np.arange(3500) / SR
-    bub[st:st+3500] += np.sin(2*np.pi*(f + 900*m/0.08)*m) * np.exp(-m/0.025) * 0.6
-shape = np.minimum(t / 0.06, 1) * np.minimum((dur - t) / 0.18, 1)
-save('pour', (noise + bub) * shape, 0.5)
+def mix(parts, dur):
+    x = np.zeros(int(SR * dur))
+    for st, s in parts:
+        i = int(SR * st); x[i:i+len(s)] += s[:len(x) - i]
+    return x
 
-# serve: bright two-note chime
-s = np.concatenate([tone(1047, 0.12, 0.15), np.zeros(0)])
-s2 = tone(1568, 0.5, 0.25)
-x = np.zeros(int(SR * 0.6)); x[:len(s)] += s; x[int(SR*0.09):int(SR*0.09)+len(s2)] += s2
-save('serve', x, 0.7)
-
-# win: happy rising notes
-notes = [523, 659, 784, 1047, 1319]
-x = np.zeros(int(SR * 1.3))
-for i, f in enumerate(notes):
-    s = tone(f, 0.7, 0.3); st = int(SR * 0.1 * i); x[st:st+len(s)] += s * (0.8 if i < 4 else 1)
-save('win', x, 0.75)
-
-# nope: soft low bump
+# pick: soft lift
+n = int(SR * 0.08); t = np.arange(n) / SR
+save('pick', np.sin(2*np.pi*(500 + 900*t/0.08)*t) * env(n, 0.002, 0.03), 0.45)
+# drop: clink of a bottle or tub set down
+n = int(SR * 0.25); t = np.arange(n) / SR
+clink = sum(np.sin(2*np.pi*f*t) * env(n, 0.001, r) for f, r in [(1850, 0.06), (2950, 0.04), (4100, 0.03)])
+thud = np.sin(2*np.pi*160*t) * env(n, 0.001, 0.03) * 1.2
+save('drop', clink * 0.6 + thud, 0.6)
+# place: satisfying restock thunk + click
+n = int(SR * 0.3); t = np.arange(n) / SR
+save('place', np.sin(2*np.pi*(220 - 80*t/0.3)*t) * env(n, 0.001, 0.05) + lowpass(rng.standard_normal(n), 4) * env(n, 0.001, 0.008) * 0.6 + np.sin(2*np.pi*2400*t) * env(n, 0.001, 0.02) * 0.3, 0.7)
+# pop: bubbly pop for a set of 3
+n = int(SR * 0.3); t = np.arange(n) / SR
+pop = np.sin(2*np.pi*(380 + 1400*t/0.05)*t) * env(n, 0.001, 0.045)
+save('pop', mix([(0, pop), (0.06, tone(1319, 0.25, 0.1)), (0.11, tone(1760, 0.3, 0.12))], 0.5), 0.7)
+# combo: rising chime
+save('combo', mix([(i * 0.07, tone(f, 0.4, 0.18)) for i, f in enumerate([988, 1319, 1568, 1976])], 0.8), 0.6)
+# win: happy notes
+save('win', mix([(i * 0.11, tone(f, 0.8, 0.32)) for i, f in enumerate([523, 659, 784, 1047, 1319, 1568])], 1.5), 0.7)
+# lose: soft falling notes
+save('lose', mix([(i * 0.16, tone(f, 0.6, 0.25)) for i, f in enumerate([659, 587, 523, 392])], 1.3), 0.55)
+# nope
 n = int(SR * 0.18); t = np.arange(n) / SR
-save('nope', np.sin(2*np.pi*(180 - 60*t/0.18)*t) * env(n, 0.003, 0.06), 0.6)
-
-# button: short pop
+save('nope', np.sin(2*np.pi*(200 - 60*t/0.18)*t) * env(n, 0.003, 0.06), 0.55)
+# button
 n = int(SR * 0.07); t = np.arange(n) / SR
-save('button', np.sin(2*np.pi*(700 + 900*t/0.07)*t) * env(n, 0.002, 0.03), 0.5)
-
-# melt: sparkly falling shimmer
-x = np.zeros(int(SR * 0.9))
-for i in range(10):
-    f = 2600 - i * 150 + rng.uniform(-60, 60)
-    s = tone(f, 0.3, 0.08, harm=(1, 0.2)); st = int(SR * 0.05 * i); x[st:st+len(s)] += s * 0.7
-save('melt', x, 0.55)
-
-# unlock: click then chime
+save('button', np.sin(2*np.pi*(700 - 300*t/0.07)*t) * env(n, 0.001, 0.02), 0.5)
+# coin
+save('coin', mix([(0, tone(1568, 0.08, 0.05)), (0.055, tone(2093, 0.25, 0.12))], 0.35), 0.45)
+# tick: clock tick
 n = int(SR * 0.05); t = np.arange(n) / SR
-click = rng.standard_normal(n) * env(n, 0.0005, 0.006)
-x = np.zeros(int(SR * 0.7)); x[:n] += click * 0.8
-s = tone(880, 0.5, 0.2); x[int(SR*0.08):int(SR*0.08)+len(s)] += s * 0.6
-s = tone(1320, 0.45, 0.2); x[int(SR*0.16):int(SR*0.16)+len(s)] += s * 0.6
-save('unlock', x, 0.7)
-
-# coin: classic two-tone
-x = np.zeros(int(SR * 0.4)); a = tone(988, 0.08, 0.05); b = tone(1319, 0.32, 0.12)
-x[:len(a)] += a; x[int(SR*0.07):int(SR*0.07)+len(b)] += b
-save('coin', x, 0.6)
-print('ok')
+save('tick', np.sin(2*np.pi*3000*t) * env(n, 0.0005, 0.006), 0.4)
+print('sounds ok')

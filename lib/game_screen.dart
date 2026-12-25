@@ -1,1369 +1,858 @@
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'ads.dart';
 import 'catalog.dart';
-import 'cup_view.dart';
-import 'levels.dart';
+import 'logic.dart';
 import 'services.dart';
-import 'state.dart';
+import 'shop_screen.dart';
 import 'widgets.dart';
 
-List<Move>? _hintJob(Board b) => solve(b, nodeLimit: 80000);
-
-class _Snap {
-  _Snap(this.board, this.hidden);
-  final Board board;
-  final List<int> hidden;
-}
-
-class _Pour {
-  _Pour(this.from, this.to, this.drink, this.amount, this.served, this.closedBefore);
-  final int from, to, drink, amount;
-  final List<int> served;
-  final Set<int> closedBefore;
-  double t = 0;
-  bool soundDone = false;
-  bool landed = false;
-}
-
-/// How long one pour takes, in seconds.
-const double pourTime = 0.95;
-
+/// One level: sort the fridge before the time runs out, or restock it.
 class GameScreen extends StatefulWidget {
-  /// Set only when recording Reels: each frame moves the game on by this many seconds, so videos play smoothly.
-  static double? recordStep;
-
-  const GameScreen({super.key, required this.services, required this.levelNumber, this.daily = false});
+  const GameScreen({super.key, required this.services, required this.level});
   final Services services;
-  final int levelNumber;
-  final bool daily;
+  final int level;
   @override
   State<GameScreen> createState() => _GameScreenState();
 }
 
+class _Pop {
+  _Pop(this.box, this.food, this.combo);
+  final int box;
+  final String food;
+  final int combo;
+  double age = 0;
+}
+
 class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateMixin {
   Services get s => widget.services;
-  GameState get st => s.state;
-
-  Level? level;
+  late LevelSpec spec;
   late Board board;
-  late List<int> hidden;
-  final undo = <_Snap>[];
-  int freeUndos = Coins.freeUndosPerLevel;
-  int helpers = 0;
-  bool streakGift = false; // this win gave a free hint
-  bool extraUsed = false;
-  int? selected;
-  _Pour? pour;
-  final serveAnim = <int, double>{};
-  final meltAnim = <int, double>{};
-  final unlockAnim = <int, double>{};
-  final shakes = <int, double>{};
-  Move? hint;
-  double hintT = 0;
-  double clock = 0;
-  bool won = false;
-  bool showWin = false;
-  bool stuck = false;
-  bool doubled = false;
-  int earned = 0;
-  int stars = 3;
-  String? tip;
-  String? toast;
-  double toastT = 0;
-  bool tutorial = false;
-  Move? tutorialMove;
-
-  late final Ticker _ticker;
+  Restock? restock;
+  final history = <Board>[];
+  late Ticker _ticker;
   Duration _last = Duration.zero;
+  double timeLeft = 0;
+  double total = 1;
+  bool paused = false;
+  bool over = false;
+  bool won = false;
+  (int, int)? selected;
+  (int, int)? hintFrom;
+  int? hintTo;
+  final pops = <_Pop>[];
+  double lastClear = -10;
+  double clock = 0;
+  int combo = 0;
+  int earned = 0;
+  int starCount = 0;
+  int lastTick = -1;
+  int coinsThisLevel = 0;
+  bool doubled = false;
+  final rnd = Random();
 
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker(_tick);
-    st.addListener(_changed);
-    _load();
+    _start();
+    _ticker = createTicker(_tick)..start();
   }
 
-  Future<void> _load() async {
-    // Let the screen show first; making a level takes a moment.
-    await Future<void>.delayed(const Duration(milliseconds: 30));
-    final lv = widget.daily ? dailyLevel(DateTime.now()) : buildLevel(widget.levelNumber);
-    if (!mounted) return;
-    setState(() {
-      level = lv;
-      _reset();
-    });
-    _tips(lv);
-    _kick();
-  }
-
-  /// Starts the frame clock when something moves. It stops by itself when all is still.
-  void _kick() {
-    if (!_ticker.isActive) {
-      _last = Duration.zero;
-      _ticker.start();
-    }
-  }
-
-  void _reset() {
-    final lv = level!;
-    board = Board.start(lv.cups, lv.special);
-    hidden = List.of(lv.hidden);
-    undo.clear();
-    freeUndos = Coins.freeUndosPerLevel;
-    helpers = 0;
-    extraUsed = false;
-    selected = null;
-    pour = null;
-    serveAnim.clear();
-    meltAnim.clear();
-    unlockAnim.clear();
-    hint = null;
+  void _start() {
+    spec = LevelSpec.of(widget.level);
+    board = buildLevel(widget.level);
+    restock = spec.restock ? Restock.of(widget.level) : null;
+    history.clear();
+    total = spec.seconds.toDouble();
+    timeLeft = total;
+    over = false;
     won = false;
-    showWin = false;
-    stuck = false;
-    tutorial = widget.levelNumber == 1 && !widget.daily && !st.tutorialDone;
-    tutorialMove = tutorial ? solve(board)?.first : null;
-  }
-
-  void _tips(Level lv) {
-    String? t;
-    if (lv.hasLocked && !st.tipSeen('locked')) {
-      t = 'Locked cup! Serve the drink shown on the lock to open it.';
-      st.setTipSeen('locked');
-    } else if (lv.hasFrozen && !st.tipSeen('frozen')) {
-      t = 'Frozen cup! Serve other drinks to melt the ice.';
-      st.setTipSeen('frozen');
-    } else if (lv.hasHidden && !st.tipSeen('hidden')) {
-      t = 'Mystery drinks! A "?" layer shows its drink when the layer above it is poured out.';
-      st.setTipSeen('hidden');
-    }
-    if (t != null) {
-      setState(() => tip = t);
-    } else if (!widget.daily && isHardLevel(lv.number)) {
-      setState(() => _say('Hard level! Win it for double coins.'));
-    }
-  }
-
-  @override
-  void didUpdateWidget(GameScreen old) {
-    super.didUpdateWidget(old);
-    if (old.levelNumber != widget.levelNumber || old.daily != widget.daily) {
-      level = null;
-      _load();
-    }
-  }
-
-  void _changed() {
-    if (mounted) setState(() {});
+    paused = false;
+    selected = null;
+    hintFrom = null;
+    hintTo = null;
+    pops.clear();
+    combo = 0;
+    coinsThisLevel = 0;
+    doubled = false;
   }
 
   @override
   void dispose() {
-    if (!widget.daily && !won && undo.isNotEmpty) st.endStreak();
-    st.removeListener(_changed);
     _ticker.dispose();
     super.dispose();
   }
 
-  bool get _animating => pour != null || serveAnim.isNotEmpty || meltAnim.isNotEmpty || unlockAnim.isNotEmpty || shakes.isNotEmpty || hint != null || toast != null || tutorial;
-
   void _tick(Duration now) {
-    final dt = GameScreen.recordStep ?? ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
+    var dt = (now - _last).inMicroseconds / 1e6;
     _last = now;
+    if (dt <= 0 || dt > 0.1) dt = 1 / 60;
     clock += dt;
-    if (!_animating) {
-      _ticker.stop();
+    var changed = false;
+    if (pops.isNotEmpty) {
+      for (final p in pops) {
+        p.age += dt;
+      }
+      pops.removeWhere((p) => p.age > 0.9);
+      changed = true;
+    }
+    if (!over && !paused && restock == null) {
+      timeLeft = max(0, timeLeft - dt);
+      final sec = timeLeft.ceil();
+      if (sec <= 10 && sec != lastTick && sec > 0) {
+        lastTick = sec;
+        s.sfx.play('tick');
+      }
+      if (timeLeft <= 0) _lose('Time is up!');
+      changed = true;
+    }
+    if (changed && mounted) setState(() {});
+  }
+
+  // --- moves ---
+
+  void _tryMove(int fromBox, int fromSlot, int toBox) {
+    if (over || fromBox == toBox) return;
+    final slot = board.freeSlot(toBox);
+    if (slot < 0) {
+      s.sfx.play('nope');
       return;
     }
-    final p = pour;
-    if (p != null) {
-      p.t += dt / pourTime;
-      if (!p.soundDone && p.t >= 0.3) {
-        p.soundDone = true;
-        s.sfx.play('pour');
-      }
-      if (!p.landed && p.t >= 0.75) {
-        p.landed = true;
-        _landed(p);
-      }
-      if (p.t >= 1) {
-        pour = null;
-        _afterPour();
-      }
+    final m = Move(fromBox, fromSlot, toBox, slot);
+    if (!board.canMove(m)) return;
+    history.add(board.copy());
+    if (history.length > 30) history.removeAt(0);
+    final r = board.apply(m);
+    selected = null;
+    hintFrom = null;
+    hintTo = null;
+    if (r.cleared != null) {
+      final quick = clock - lastClear < 3.5;
+      combo = quick ? combo + 1 : 1;
+      lastClear = clock;
+      pops.add(_Pop(r.clearedBox!, r.cleared!, combo));
+      coinsThisLevel += combo >= 2 ? 2 + combo : 2;
+      s.sfx.play(combo >= 2 ? 'combo' : 'pop');
+      s.sfx.buzz(strong: combo >= 3);
+    } else {
+      s.sfx.play('drop');
+      s.sfx.buzz();
     }
-    _age(serveAnim, 0.7, dt);
-    _age(meltAnim, 0.8, dt);
-    _age(unlockAnim, 0.8, dt);
-    shakes.updateAll((_, v) => v - dt);
-    shakes.removeWhere((_, v) => v <= 0);
-    if (hint != null) {
-      hintT += dt;
-      if (hintT > 3.2) hint = null;
-    }
-    if (toast != null) {
-      toastT += dt;
-      if (toastT > 2.6) toast = null;
+    if (board.won) {
+      _win();
+    } else if (board.freeFront == 0) {
+      _lose('The fridge is full!');
     }
     setState(() {});
   }
 
-  void _age(Map<int, double> m, double secs, double dt) {
-    m.updateAll((_, v) => v + dt / secs);
-    m.removeWhere((_, v) => v >= 1);
-  }
-
-  void _say(String text) {
-    toast = text;
-    toastT = 0;
-    _kick();
-  }
-
-  // ---------------- play ----------------
-
-  /// Ends the running pour at once, so fast taps are never lost.
-  void _finishPour() {
-    final p = pour;
-    if (p == null) return;
-    if (!p.landed) {
-      p.landed = true;
-      _landed(p);
-    }
-    pour = null;
-    _afterPour();
-  }
-
-  void _tapCup(int i) {
-    if (level == null || won) return;
-    if (pour != null) _finishPour();
-    if (won || stuck) return;
-    tip = null;
-    if (!board.isOpen(i)) {
-      _nope(i);
-      final sp = board.special[i]!;
-      if (sp.frozen) {
-        final left = sp.needs - board.served.length;
-        _say(left == 1 ? 'Serve 1 more drink to melt the ice.' : 'Serve $left more drinks to melt the ice.');
-      } else {
-        _say('Serve the ${drinks[sp.key].name} to open this cup.');
-      }
-      return;
-    }
-    if (board.isServedCup(i)) {
-      _nope(i);
-      return;
-    }
+  void _tapItem(int box, int slot) {
+    if (over) return;
     final sel = selected;
-    if (sel == null) {
-      if (board.cups[i].isEmpty) {
-        _nope(i);
-        return;
-      }
-      s.sfx.play('tap');
-      s.sfx.buzz();
-      setState(() => selected = i);
+    if (sel != null && sel.$1 != box) {
+      // a food is picked: tapping another box's food means "put it in that box"
+      _tryMove(sel.$1, sel.$2, box);
       return;
     }
-    if (sel == i) {
-      s.sfx.play('tap', volume: 0.6);
+    if (selected == (box, slot)) {
       setState(() => selected = null);
       return;
     }
-    if (board.pourAmount(sel, i) > 0) {
-      _pour(sel, i);
-    } else {
-      _nope(i);
-      if (board.cups[i].length >= cupSize) {
-        _say('That cup is full.');
-      } else if (board.cups[i].isNotEmpty) {
-        _say('Pour onto the same drink, or into an empty cup.');
+    s.sfx.play('pick');
+    setState(() => selected = (box, slot));
+  }
+
+  void _tapBox(int box) {
+    final sel = selected;
+    if (sel == null || over) return;
+    _tryMove(sel.$1, sel.$2, box);
+  }
+
+  // --- helpers ---
+
+  Future<bool> _pay(int coins, String what) async {
+    if (await s.state.spend(coins)) return true;
+    if (!mounted) return false;
+    if (s.ads.hasReward) {
+      final watch = await showPanel<bool>(context, (c) => Panel(
+        title: 'Free $what?',
+        onClose: () => Navigator.pop(c, false),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('You need more coins. Watch a short video to use it for free.', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Palette.navy)),
+            const SizedBox(height: 14),
+            ChunkyButton(
+              width: 240,
+              color: Palette.purple,
+              onTap: () => Navigator.pop(c, true),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_circle_fill, color: Colors.white), SizedBox(width: 8), OutlinedText('Watch video', size: 20)]),
+            ),
+          ],
+        ),
+      ));
+      if (watch != true) return false;
+      var got = false;
+      paused = true;
+      final shown = s.ads.showReward(() => got = true);
+      if (!shown) {
+        paused = false;
+        _toast('No video right now. Please try again soon.');
+        return false;
       }
-      setState(() => selected = null);
+      // wait until the video closes
+      for (var i = 0; i < 600 && !got; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (!s.ads.hasReward && i > 20 && !got) break;
+      }
+      paused = false;
+      return got;
     }
+    _toast('Not enough coins. Win levels to earn more!');
+    return false;
   }
 
-  void _nope(int i) {
-    s.sfx.play('nope');
-    s.sfx.buzz(strong: true);
-    shakes[i] = 0.35;
-    _kick();
+  void _toast(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)));
   }
 
-  void _pour(int from, int to) {
-    undo.add(_Snap(board.copy(), List.of(hidden)));
-    final drink = board.cups[from].last;
-    final amount = board.pourAmount(from, to);
-    final closed = board.special.keys.toSet();
-    final served = board.pour(from, to);
-    hint = null;
-    if (tutorial) {
-      tutorial = false;
-      st.setTutorialDone();
-    }
+  Future<void> _undo() async {
+    if (history.isEmpty || over) return;
+    if (!await _pay(Coins.undo, 'undo')) return;
+    s.sfx.play('pick');
     setState(() {
+      board = history.removeLast();
       selected = null;
-      pour = _Pour(from, to, drink, amount, served, closed);
     });
-    _kick();
   }
 
-  void _landed(_Pour p) {
-    // Hidden layers show once they are on top.
-    hidden[p.from] = min(hidden[p.from], max(0, board.cups[p.from].length - 1));
-    if (p.served.isNotEmpty) {
-      st.addServed(p.served.length);
-      serveAnim[p.to] = 0;
-      s.sfx.play('serve');
-      s.sfx.buzz(strong: true);
-    }
-    for (final i in p.closedBefore) {
-      if (board.isOpen(i)) {
-        final wasFrozen = level!.special[i]?.frozen ?? true;
-        if (wasFrozen) {
-          meltAnim[i] = 0;
-          s.sfx.play('melt');
-        } else {
-          unlockAnim[i] = 0;
-          s.sfx.play('unlock');
-        }
-      }
-    }
+  Future<void> _hint() async {
+    if (over) return;
+    final m = board.hint(rnd: rnd);
+    if (m == null) return;
+    if (!await _pay(Coins.hint, 'hint')) return;
+    s.sfx.play('combo', volume: 0.5);
+    setState(() {
+      hintFrom = (m.fromBox, m.fromSlot);
+      hintTo = m.toBox;
+    });
   }
 
-  void _afterPour() {
-    if (board.won) {
-      won = true;
-      Future.delayed(const Duration(milliseconds: 750), _win);
-      return;
-    }
-    var any = false;
-    for (var i = 0; i < board.cups.length && !any; i++) {
-      for (var j = 0; j < board.cups.length; j++) {
-        if (board.pourAmount(i, j) > 0) {
-          any = true;
-          break;
-        }
-      }
-    }
-    if (!any) setState(() => stuck = true);
+  Future<void> _shuffle() async {
+    if (over) return;
+    if (!await _pay(Coins.shuffle, 'shuffle')) return;
+    s.sfx.play('pop');
+    setState(() {
+      history.add(board.copy());
+      board.shuffleFront(rnd);
+      selected = null;
+    });
   }
+
+  Future<void> _addTime() async {
+    if (over) return;
+    if (!await _pay(Coins.time, 'time')) return;
+    s.sfx.play('coin');
+    setState(() {
+      timeLeft += Coins.extraSeconds;
+      total = max(total, timeLeft);
+    });
+  }
+
+  // --- end of level ---
 
   Future<void> _win() async {
-    if (!mounted) return;
+    over = true;
+    won = true;
+    final f = restock != null ? 1.0 : timeLeft / total;
+    starCount = f > 0.5 ? 3 : (f > 0.25 ? 2 : 1);
+    earned = (restock != null ? Coins.restock : Coins.win) + coinsThisLevel + starCount * 5;
+    await s.state.addCoins(earned);
+    await s.state.finishLevel(widget.level, starCount);
     s.sfx.play('win');
-    stars = helpers == 0 ? 3 : (helpers <= 2 ? 2 : 1);
-    earned = widget.daily ? Coins.daily : (isHardLevel(widget.levelNumber) ? Coins.hardWin : Coins.win);
-    await st.addCoins(earned);
-    if (widget.daily) {
-      await st.finishDaily(DateTime.now());
-    } else {
-      streakGift = await st.finishLevel(widget.levelNumber);
+    s.sfx.buzz(strong: true);
+    if (mounted) setState(() {});
+  }
+
+  void _lose(String why) {
+    if (over) return;
+    over = true;
+    won = false;
+    s.sfx.play('lose');
+    if (mounted) {
+      setState(() {});
+      Future<void>.delayed(const Duration(milliseconds: 400), () => _showLose(why));
     }
-    if (mounted) setState(() => showWin = true);
+  }
+
+  Future<void> _showLose(String why) async {
+    if (!mounted) return;
+    final again = await showPanel<String>(context, (c) => Panel(
+      title: why,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(why.startsWith('Time') ? 'assets/items/hourglass_done.png' : 'assets/items/ice.png', width: 80, height: 80),
+          const SizedBox(height: 10),
+          Text(why.startsWith('Time') ? 'Get ${Coins.extraSeconds} more seconds and keep going?' : 'Take back your last moves and keep going?', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Palette.navy)),
+          const SizedBox(height: 14),
+          ChunkyButton(
+            key: const ValueKey('continue'),
+            width: 250,
+            onTap: () => Navigator.pop(c, 'coins'),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [const OutlinedText('Continue', size: 20), const SizedBox(width: 8), Image.asset('assets/items/coin.png', width: 22), const OutlinedText(' ${Coins.time}', size: 18)]),
+          ),
+          if (s.ads.hasReward) ...[
+            const SizedBox(height: 8),
+            ChunkyButton(
+              width: 250,
+              color: Palette.purple,
+              onTap: () => Navigator.pop(c, 'video'),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_circle_fill, color: Colors.white), SizedBox(width: 8), OutlinedText('Continue free', size: 20)]),
+            ),
+          ],
+          const SizedBox(height: 8),
+          ChunkyButton(key: const ValueKey('retry'), width: 250, color: const Color(0xFF8FA6C4), onTap: () => Navigator.pop(c, 'retry'), child: const OutlinedText('Try again', size: 20)),
+        ],
+      ),
+    ));
+    if (!mounted) return;
+    var go = false;
+    if (again == 'coins') {
+      go = await s.state.spend(Coins.time);
+      if (!go) _toast('Not enough coins.');
+    } else if (again == 'video') {
+      final done = s.ads.showReward(() => go = true);
+      if (!done) _toast('No video right now. Please try again soon.');
+      for (var i = 0; i < 600 && done && !go; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (!s.ads.hasReward && i > 20 && !go) break;
+      }
+    }
+    if (go) {
+      setState(() {
+        over = false;
+        if (timeLeft <= 0) {
+          timeLeft = Coins.extraSeconds.toDouble();
+          total = max(total, timeLeft);
+        }
+        for (var i = 0; i < 3 && history.isNotEmpty && board.freeFront < 3; i++) {
+          board = history.removeLast();
+        }
+      });
+      return;
+    }
+    if (again == 'retry') {
+      setState(_start);
+    } else if (again == null || again == 'coins' || again == 'video') {
+      // closed, or the paid continue did not happen: show the panel again
+      if (over && !won) _showLose(why);
+    }
   }
 
   void _next() {
     s.sfx.play('button');
-    if (widget.daily || widget.levelNumber >= levelCount) {
-      Navigator.of(context).pop();
-      return;
-    }
-    s.ads.afterWin(widget.levelNumber, () {
+    s.ads.afterWin(s.state.wins, () {
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        PageRouteBuilder(
-          pageBuilder: (_, _, _) => GameScreen(services: s, levelNumber: widget.levelNumber + 1),
-          transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
-        ),
-      );
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GameScreen(services: s, level: widget.level + 1)));
     });
   }
 
   void _double() {
     final ok = s.ads.showReward(() async {
-      await st.addCoins(earned);
-      if (mounted) {
-        s.sfx.play('coin');
-        setState(() {
-          doubled = true;
-          earned *= 2;
-        });
-      }
+      await s.state.addCoins(earned);
+      if (!mounted) return;
+      s.sfx.play('coin');
+      setState(() {
+        doubled = true;
+        earned *= 2;
+      });
     });
-    if (!ok) setState(() => _say('No video right now. Try again later.'));
+    if (!ok) _toast('No video right now. Please try again soon.');
   }
 
-  // ---------------- helpers ----------------
-
-  /// Pays for a helper with coins, or offers a video when coins are short.
-  Future<void> _pay(int cost, String what, VoidCallback use) async {
-    if (await st.spend(cost)) {
-      s.sfx.play('coin', volume: 0.7);
-      use();
-      return;
-    }
-    if (!mounted) return;
-    s.sfx.play('button');
-    final watch = await showDialog<bool>(
-      context: context,
-      barrierColor: const Color(0x99201008),
-      builder: (ctx) => _CoinsDialog(cost: cost, what: what, coins: st.coins, video: s.ads.hasReward),
-    );
-    if (watch == true) {
-      final ok = s.ads.showReward(use);
-      if (!ok) setState(() => _say('No video right now. Win levels to earn coins.'));
-    }
-  }
-
-  void _undo() {
-    if (pour != null || won) return;
-    if (undo.isEmpty) {
-      s.sfx.play('nope');
-      setState(() => _say('Nothing to undo yet.'));
-      return;
-    }
-    void doIt() {
-      final snap = undo.removeLast();
-      setState(() {
-        board = snap.board;
-        hidden = snap.hidden;
-        if (extraUsed && board.cups.length < hidden.length) board.cups.add([]);
-        while (hidden.length < board.cups.length) {
-          hidden.add(0);
-        }
-        selected = null;
-        stuck = false;
-        hint = null;
-      });
-      s.sfx.play('tap');
-    }
-
-    if (freeUndos > 0) {
-      freeUndos--;
-      doIt();
-    } else {
-      _pay(Coins.undo, 'an Undo', () {
-        helpers++;
-        doIt();
-      });
-    }
-  }
-
-  Future<void> _hint() async {
-    if (pour != null || won) return;
-    final moves = await compute(_hintJob, board.copy());
-    if (!mounted) return;
-    if (moves == null || moves.isEmpty) {
-      s.sfx.play('nope');
-      setState(() => _say('No way to finish from here. Tap Undo to go back.'));
-      return;
-    }
-    void show() {
-      helpers++;
-      setState(() {
-        selected = null;
-        hint = moves.first;
-        hintT = 0;
-      });
-      _kick();
-    }
-
-    if (st.freeHints > 0) {
-      st.useFreeHint();
-      show();
-      return;
-    }
-    _pay(Coins.hint, 'a Hint', show);
-  }
-
-  void _extraCup() {
-    if (pour != null || won) return;
-    if (extraUsed) {
-      s.sfx.play('nope');
-      setState(() => _say('You can add one extra cup in each level.'));
-      return;
-    }
-    _pay(Coins.extraCup, 'an extra cup', () {
-      helpers++;
-      setState(() {
-        extraUsed = true;
-        board.cups.add([]);
-        hidden.add(0);
-        for (final u in undo) {
-          u.board.cups.add([]);
-          u.hidden.add(0);
-        }
-        stuck = false;
-      });
-      s.sfx.play('serve', volume: 0.6);
-    });
-  }
-
-  void _restart() {
-    s.sfx.play('button');
-    if (!widget.daily && undo.isNotEmpty) st.endStreak();
-    setState(_reset);
-    _kick();
-  }
-
-  // ---------------- layout ----------------
-
-  /// How many cups go in each row: the split that gives the biggest cups.
-  List<int> _rowCounts(Size area, int n, int style, double k) {
-    var best = <int>[n];
-    var bestW = 0.0;
-    for (var rows = 1; rows <= 3; rows++) {
-      if (rows > n) break;
-      final per = (n + rows - 1) ~/ rows;
-      final w = _cupWidth(area, rows, per, style, k);
-      // Prefer fewer rows unless more rows make the cups clearly bigger.
-      if (w > bestW * 1.08) {
-        bestW = w;
-        final counts = <int>[];
-        var left = n;
-        for (var r = 0; r < rows; r++) {
-          final c = (left + (rows - r) - 1) ~/ (rows - r);
-          counts.add(c);
-          left -= c;
-        }
-        best = counts;
-      }
-    }
-    return best;
-  }
-
-  double _cupWidth(Size area, int rows, int perRow, int style, double k) {
-    final rowH = area.height / rows;
-    final aspect = cupAspect(style);
-    final gap = area.width / max(perRow, 3);
-    return min(min(gap * 0.8, rowH * 0.66 * aspect), 120.0 * k);
-  }
-
-  List<Rect> _slots(Size area, int n, int style, double k) {
-    final counts = _rowCounts(area, n, style, k);
-    final rows = counts.length;
-    final rowH = area.height / rows;
-    final w = _cupWidth(area, rows, counts.reduce(max), style, k);
-    final h = w / cupAspect(style);
-    final out = <Rect>[];
-    for (var r = 0; r < rows; r++) {
-      final count = counts[r];
-      final rowGap = area.width / max(count, 3);
-      final startX = (area.width - rowGap * count) / 2;
-      final base = rowH * (r + 1) - rowH * 0.14;
-      for (var c = 0; c < count; c++) {
-        final cx = startX + rowGap * (c + 0.5);
-        out.add(Rect.fromLTWH(cx - w / 2, base - h, w, h));
-      }
-    }
-    return out;
-  }
-
-  // ---------------- drawing ----------------
-
-  List<Layer> _layersFor(int i) {
-    final p = pour;
-    final cup = board.cups[i];
-    var layers = layersOf(cup, hidden[i]);
-    if (p == null || p.landed) {
-      if (p != null && p.landed) return layers;
-      return layers;
-    }
-    final f = ((p.t - 0.3) / 0.45).clamp(0.0, 1.0);
-    if (i == p.from) {
-      // Still has the drink that is on its way out.
-      final left = p.amount * (1 - f);
-      if (left > 0) layers = [...layers, Layer(p.drink, left)];
-    } else if (i == p.to) {
-      final missing = p.amount * (1 - f);
-      final last = layers.removeLast();
-      if (last.amount - missing > 0.001) layers.add(Layer(last.drink, last.amount - missing));
-    }
-    return layers;
-  }
+  // --- building ---
 
   @override
   Widget build(BuildContext context) {
-    final k = sizeK(context);
-    final world = widget.daily ? worlds[(DateTime.now().day) % worlds.length] : worldFor(widget.levelNumber);
-    final style = st.cupData.number;
+    final theme = themeById(s.state.theme);
     return Scaffold(
-      backgroundColor: Palette.deep,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          CustomPaint(painter: _Backdrop(world.number)),
-          SafeArea(
-            child: Column(
-              children: [
-                _topBar(k, world),
-                Expanded(
-                  child: level == null ? const Center(child: CircularProgressIndicator(color: Palette.cream)) : LayoutBuilder(builder: (context, c) => _board(Size(c.maxWidth, c.maxHeight), style, k)),
-                ),
-                _tools(k),
-                SizedBox(height: 6 * k),
-                BannerSlot(ads: s.ads),
-              ],
-            ),
-          ),
-          if (stuck && !won) _stuckCard(),
-          if (showWin) _winCard(k),
-        ],
-      ),
-    );
-  }
-
-  Widget _topBar(double k, World world) => Padding(
-    padding: EdgeInsets.fromLTRB(12 * k, 8 * k, 12 * k, 0),
-    child: Row(
-      children: [
-        Pill(
-          key: const Key('back'),
-          text: '',
-          icon: Icons.home_rounded,
-          k: k,
-          onTap: () {
-            s.sfx.play('button');
-            Navigator.of(context).maybePop();
-          },
-        ),
-        SizedBox(width: 8 * k),
-        Pill(key: const Key('restart'), text: '', icon: Icons.refresh_rounded, k: k, onTap: _restart),
-        Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              children: [
-                OutlinedText(widget.daily ? 'Daily Puzzle' : 'Level ${widget.levelNumber}', size: 24 * k, weight: FontWeight.w900),
-                if (!widget.daily && isHardLevel(widget.levelNumber))
-                  Container(
-                    key: const Key('hard_tag'),
-                    margin: EdgeInsets.only(top: 2 * k),
-                    padding: EdgeInsets.symmetric(horizontal: 10 * k, vertical: 2 * k),
-                    decoration: BoxDecoration(color: const Color(0xFFD63B3B), borderRadius: BorderRadius.circular(20 * k)),
-                    child: Text('HARD  ·  2x coins', style: TextStyle(color: Colors.white, fontSize: 12 * k, fontWeight: FontWeight.w900)),
-                  )
-                else
-                  OutlinedText(widget.daily ? 'A new puzzle every day' : world.name, size: 13 * k, weight: FontWeight.w700),
-              ],
-            ),
-          ),
-        ),
-        CoinPill(coins: st.coins, k: k),
-      ],
-    ),
-  );
-
-  Widget _tools(double k) {
-    final size = 58.0 * k;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        PictureButton(
-          key: const Key('undo'),
-          image: 'assets/ui/btn-undo.png',
-          size: size,
-          label: 'Undo',
-          badge: freeUndos > 0 ? '$freeUndos' : null,
-          badgeIcon: freeUndos > 0 ? null : _costBadge(Coins.undo, size),
-          onTap: _undo,
-        ),
-        PictureButton(
-          key: const Key('hint'),
-          image: 'assets/ui/btn-hint.png',
-          size: size,
-          label: st.freeHints > 0 ? 'Free hint' : 'Hint',
-          badge: st.freeHints > 0 ? '${st.freeHints}' : null,
-          badgeIcon: st.freeHints > 0 ? null : _costBadge(Coins.hint, size),
-          onTap: _hint,
-        ),
-        PictureButton(
-          key: const Key('extra'),
-          image: 'assets/ui/btn-add-cup.png',
-          size: size,
-          label: 'Add cup',
-          badgeIcon: extraUsed ? null : _costBadge(Coins.extraCup, size),
-          dim: extraUsed,
-          onTap: _extraCup,
-        ),
-      ],
-    );
-  }
-
-  Widget _costBadge(int cost, double size) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Image.asset('assets/ui/coin.png', width: size * 0.22, height: size * 0.22),
-      const SizedBox(width: 2),
-      Text(
-        '$cost',
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: size * 0.2),
-      ),
-    ],
-  );
-
-  Widget _board(Size area, int style, double k) {
-    final n = board.cups.length;
-    final slots = _slots(area, n, style, k);
-    final rows = _rowCounts(area, n, style, k).length;
-    final rowH = area.height / rows;
-    final children = <Widget>[
-    ];
-    for (var r = 0; r < rows; r++) {
-      final base = rowH * (r + 1) - rowH * 0.14;
-      children.add(
-        Positioned(
-          left: 4,
-          right: 4,
-          top: base - 10 * k,
-          height: 44 * k,
-          child: CustomPaint(painter: _ShelfPainter(k)),
-        ),
-      );
-    }
-    final p = pour;
-    for (var i = 0; i < n; i++) {
-      if (p != null && p.from == i) continue;
-      children.add(_cupAt(i, slots[i], style, k, lifted: selected == i));
-    }
-    if (p != null) children.add(_pouringCup(p, slots, style));
-    if (hint != null) {
-      children.add(Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ArrowPainter(slots[hint!.from], slots[hint!.to], hintT)))));
-    }
-    if (tutorial && tutorialMove != null) children.add(_hand(slots, k));
-    if (tip != null) children.add(_tipBox(tip!, k));
-    if (toast != null) children.add(_toastBox(toast!, k, toastT));
-    return Stack(clipBehavior: Clip.none, children: children);
-  }
-
-  Widget _cupAt(int i, Rect r, int style, double k, {bool lifted = false}) {
-    final shake = shakes[i] ?? 0;
-    final dx = shake > 0 ? sin(shake * 60) * 6 * (shake / 0.35) : 0.0;
-    final lift = lifted ? -r.height * 0.16 : 0.0;
-    final hintOn = hint != null && (hint!.from == i || hint!.to == i);
-    // A cup turns into a finished drink only once the last pour has landed in it.
-    final servedCup = board.isServedCup(i) && !(pour != null && pour!.to == i && !pour!.landed);
-    final sp = board.special[i] ?? (meltAnim.containsKey(i) || unlockAnim.containsKey(i) ? level!.special[i] : null);
-    Widget cup;
-    if (servedCup) {
-      final t = serveAnim[i];
-      final pop = t == null ? 1.0 : Curves.elasticOut.transform(t.clamp(0.0, 1.0));
-      cup = Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.bottomCenter,
-        children: [
-          Transform.scale(
-            scale: 0.85 + 0.15 * pop,
-            alignment: Alignment.bottomCenter,
-            child: CupView(style: style, layers: layersOf(board.cups[i], 0), width: r.width, seed: i, served: true),
-          ),
-          if (t != null)
-            Positioned.fill(
-              child: IgnorePointer(child: CustomPaint(painter: _SparklePainter(t, i))),
-            ),
-        ],
-      );
-    } else {
-      cup = CupView(style: style, layers: _layersFor(i), width: r.width, seed: i);
-    }
-    final overlay = <Widget>[];
-    if (sp != null) {
-      if (sp.frozen) {
-        final m = meltAnim[i];
-        final left = max(0, sp.needs - board.served.length);
-        overlay.add(
-          Positioned.fill(
-            child: Opacity(
-              opacity: m == null ? 0.95 : (1 - m).clamp(0.0, 1.0),
-              child: Transform.scale(
-                scale: m == null ? 1 : 1 + m * 0.25,
-                child: Image.asset('assets/ui/frozen.png', fit: BoxFit.fill),
-              ),
-            ),
-          ),
-        );
-        if (m == null) {
-          overlay.add(
-            Center(
-              child: Container(
-                width: r.width * 0.55,
-                height: r.width * 0.55,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF4AA8E8),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
-                ),
-                child: Text(
-                  '$left',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: r.width * 0.3),
-                ),
-              ),
-            ),
-          );
-        }
-      } else {
-        final u = unlockAnim[i];
-        overlay.add(
-          Positioned.fill(
-            child: Opacity(
-              opacity: u == null ? 1 : (1 - u).clamp(0.0, 1.0),
-              child: Transform.translate(
-                offset: Offset(0, u == null ? 0 : -u * r.height * 0.5),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Image.asset('assets/ui/padlock.png', width: r.width * 0.8),
-                    SizedBox(height: r.width * 0.05),
-                    Container(
-                      padding: EdgeInsets.all(r.width * 0.04),
-                      decoration: BoxDecoration(
-                        color: Palette.cream,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Palette.caramel, width: 2),
-                      ),
-                      child: Image.asset(drinks[sp.key].image, width: r.width * 0.42, height: r.width * 0.42),
+      body: Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF4E6), Color(0xFFFFE0C2)])),
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  _top(),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                      child: LayoutBuilder(builder: (c, box) => restock != null ? _restockView(box.biggest, theme) : _fridge(box.biggest, theme)),
                     ),
-                  ],
-                ),
+                  ),
+                  if (restock == null) _boosters(),
+                  if (!s.state.noAds) BannerSlot(ads: s.ads),
+                ],
               ),
+              if (over && won) Positioned.fill(child: _winPanel()),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _top() {
+    final f = (timeLeft / total).clamp(0.0, 1.0);
+    final low = timeLeft <= 10;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              RoundIconButton(icon: Icons.home_rounded, onTap: () => Navigator.pop(context), color: const Color(0xFF6E86A6), size: 42),
+              const Spacer(),
+              OutlinedText(restock != null ? 'Restock time!' : 'Level ${widget.level}', size: 26),
+              const Spacer(),
+              ListenableBuilder(listenable: s.state, builder: (_, _) => CoinPill(coins: s.state.coins)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (restock == null)
+            Row(
+              children: [
+                Image.asset('assets/items/hourglass_done.png', width: 30),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Container(
+                    height: 20,
+                    decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white, width: 2)),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: max(0.02, f),
+                        child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), gradient: LinearGradient(colors: low ? const [Color(0xFFFF7A7A), Color(0xFFFF3B3B)] : const [Color(0xFF6EE7A8), Color(0xFF2DBE6C)]))),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(width: 52, child: OutlinedText(_clockText(timeLeft), size: 18, color: low ? const Color(0xFFFF6B6B) : Colors.white)),
+              ],
+            )
+          else
+            const OutlinedText('Put each food in its place', size: 17),
+        ],
+      ),
+    );
+  }
+
+  String _clockText(double t) {
+    final s = t.ceil();
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+
+  /// Positions of the boxes inside the fridge.
+  List<Rect> _boxRects(Size area, int n) {
+    final cols = n <= 4 ? 2 : (n <= 8 ? 2 : 3);
+    final rows = (n / cols).ceil();
+    const pad = 16.0, gap = 10.0;
+    final innerW = area.width - pad * 2;
+    final innerH = area.height - pad * 2 - 10;
+    final cw = (innerW - gap * (cols - 1)) / cols;
+    final ch = min(cw * 0.95, (innerH - gap * (rows - 1)) / rows);
+    final usedH = ch * rows + gap * (rows - 1);
+    final top = pad + (innerH - usedH) / 2 + 6;
+    return [
+      for (var i = 0; i < n; i++)
+        Rect.fromLTWH(pad + (i % cols) * (cw + gap), top + (i ~/ cols) * (ch + gap), cw, ch),
+    ];
+  }
+
+  Widget _fridgeBody(Size area, FridgeTheme theme, List<Rect> shelves, {required List<Widget> children}) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              color: theme.body,
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: theme.edge, width: 4),
+              boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 18, offset: Offset(0, 8))],
+            ),
+          ),
+        ),
+        Positioned.fill(
+          left: 8,
+          right: 8,
+          top: 8,
+          bottom: 8,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, theme.inside]),
+              border: Border.all(color: theme.edge.withValues(alpha: 0.5), width: 2),
+            ),
+          ),
+        ),
+        // soft light at the top
+        Positioned(
+          top: 14,
+          left: area.width * 0.3,
+          right: area.width * 0.3,
+          child: Container(height: 6, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4), boxShadow: const [BoxShadow(color: Color(0xCCFFFFFF), blurRadius: 14, spreadRadius: 4)])),
+        ),
+        // glass shelves under each row
+        for (final r in shelves)
+          Positioned(
+            left: 12,
+            right: 12,
+            top: r.bottom - 2,
+            child: Container(height: 7, decoration: BoxDecoration(color: const Color(0x88BFE3F5), borderRadius: BorderRadius.circular(3), border: Border.all(color: const Color(0xAAFFFFFF)))),
+          ),
+        ...children,
+      ],
+    );
+  }
+
+  Widget _fridge(Size area, FridgeTheme theme) {
+    final rects = _boxRects(area, board.boxes.length);
+    final shelfRows = <double, Rect>{};
+    for (final r in rects) {
+      shelfRows[r.bottom] = r;
+    }
+    return _fridgeBody(area, theme, shelfRows.values.toList(), children: [
+      for (var i = 0; i < board.boxes.length; i++) Positioned.fromRect(rect: rects[i], child: _box(i, rects[i].size)),
+      for (final p in pops) Positioned.fromRect(rect: rects[p.box], child: IgnorePointer(child: _popView(p, rects[p.box].size))),
+    ]);
+  }
+
+  Widget _box(int bi, Size sz) {
+    final b = board.boxes[bi];
+    final item = min(sz.width / 3.3, sz.height * 0.52);
+    final hinted = hintTo == bi;
+    return DragTarget<(int, int)>(
+      onWillAcceptWithDetails: (d) => d.data.$1 != bi && b.freeFront > 0,
+      onAcceptWithDetails: (d) => _tryMove(d.data.$1, d.data.$2, bi),
+      builder: (context, cand, _) {
+        final hot = cand.isNotEmpty;
+        return GestureDetector(
+          key: ValueKey('box_$bi'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _tapBox(bi),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              color: hot ? const Color(0x553FD38A) : const Color(0x26FFFFFF),
+              border: Border.all(color: hot || hinted ? Palette.green : const Color(0x99A9C9DE), width: hot || hinted ? 3 : 2),
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // the next row, peeking from behind
+                if (b.rows.length > 1)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: sz.height * 0.05,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        for (final x in b.rows[1])
+                          SizedBox(
+                            width: item * 0.72,
+                            height: item * 0.72,
+                            child: x == null ? null : Opacity(opacity: 0.45, child: ColorFiltered(colorFilter: const ColorFilter.mode(Color(0x55546A80), BlendMode.srcATop), child: Image.asset(foodImage(x)))),
+                          ),
+                      ],
+                    ),
+                  ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: sz.height * 0.08,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [for (var si = 0; si < 3; si++) _slot(bi, si, b.front[si], item)],
+                  ),
+                ),
+                if (b.behind > 0)
+                  Positioned(
+                    right: 4,
+                    top: 3,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(color: const Color(0xCC1C3557), borderRadius: BorderRadius.circular(8)),
+                      child: Text('+${b.behind}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
+                    ),
+                  ),
+              ],
             ),
           ),
         );
-      }
-    }
-    return Positioned(
-      key: ValueKey('cup_$i'),
-      left: r.left + dx,
-      top: r.top - r.height * 0.2,
-      width: r.width,
-      height: r.height * 1.2,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _tapCup(i),
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            curve: Curves.easeOut,
-            transform: Matrix4.translationValues(0, lift, 0),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(r.width * 0.2),
-              boxShadow: [
-                if (lifted) const BoxShadow(color: Color(0xAAFFE39A), blurRadius: 18, spreadRadius: 2),
-                if (hintOn) BoxShadow(color: Palette.gold.withValues(alpha: 0.5 + 0.4 * sin(hintT * 8).abs()), blurRadius: 22, spreadRadius: 4),
-              ],
-            ),
-            child: SizedBox(
-              width: r.width,
-              height: r.height,
-              child: Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [cup, ...overlay]),
-            ),
-          ),
-        ),
-      ),
+      },
     );
   }
 
-  Widget _pouringCup(_Pour p, List<Rect> slots, int style) {
-    final home = slots[p.from];
-    final target = slots[p.to];
-    final dir = target.center.dx >= home.center.dx ? 1.0 : -1.0;
-    // Stay inside the board, so the cup never covers the top bar.
-    final poseC = Offset(target.center.dx - dir * home.width * 0.62, max(target.top - home.height * 0.28, home.height * 0.42));
-    final angle = dir * 1.2;
-    double e;
-    if (p.t < 0.3) {
-      e = Curves.easeInOut.transform(p.t / 0.3);
-    } else if (p.t < 0.75) {
-      e = 1;
-    } else {
-      e = 1 - Curves.easeInOut.transform(((p.t - 0.75) / 0.25).clamp(0.0, 1.0));
-    }
-    final c = Offset.lerp(home.center, poseC, e)!;
-    final a = angle * e;
-    final pouring = p.t >= 0.3 && p.t < 0.75;
-    final children = <Widget>[];
-    if (pouring) {
-      // Mouth of the cup after the turn.
-      final m = Offset(dir * home.width * 0.42, -home.height * 0.5);
-      final mouth = c + Offset(m.dx * cos(a) - m.dy * sin(a), m.dx * sin(a) + m.dy * cos(a));
-      final f = ((p.t - 0.3) / 0.45).clamp(0.0, 1.0);
-      final beforeUnits = board.cups[p.to].length - p.amount * (1 - f);
-      final surface = Offset(target.center.dx, target.top + surfaceY(style, target.size, beforeUnits));
-      children.add(
-        Positioned.fill(
-          child: IgnorePointer(child: CustomPaint(painter: _StreamPainter(mouth, surface, drinks[p.drink].color, drinks[p.drink].light, home.width * 0.11, f))),
-        ),
+  Widget _slot(int bi, int si, String? food, double size) {
+    if (food == null) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Center(child: Container(width: size * 0.5, height: 6, decoration: BoxDecoration(color: const Color(0x22000000), borderRadius: BorderRadius.circular(4)))),
       );
     }
-    children.insert(
-      0,
-      Positioned(
-        left: c.dx - home.width / 2,
-        top: c.dy - home.height / 2,
-        width: home.width,
-        height: home.height,
-        child: IgnorePointer(
-          child: Transform.rotate(
-            angle: a,
-            child: CupView(style: style, layers: _layersFor(p.from), width: home.width, seed: p.from, tilt: a),
+    final sel = selected == (bi, si);
+    final hint = hintFrom == (bi, si);
+    final img = Image.asset(foodImage(food), width: size, height: size);
+    return Draggable<(int, int)>(
+      data: (bi, si),
+      onDragStarted: () => s.sfx.play('pick'),
+      feedback: Transform.scale(scale: 1.25, child: SizedBox(width: size, height: size, child: img)),
+      childWhenDragging: SizedBox(width: size, height: size, child: Opacity(opacity: 0.25, child: img)),
+      child: GestureDetector(
+        key: ValueKey('item_${bi}_$si'),
+        onTap: () => _tapItem(bi, si),
+        child: AnimatedScale(
+          scale: sel ? 1.18 : (hint ? 1.0 + 0.1 * sin(clock * 10).abs() : 1.0),
+          duration: const Duration(milliseconds: 120),
+          child: Container(
+            decoration: sel || hint ? BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: (hint ? Palette.green : Palette.gold).withValues(alpha: 0.7), blurRadius: 14, spreadRadius: 2)]) : null,
+            child: img,
           ),
         ),
       ),
     );
-    return Positioned.fill(
-      child: Stack(clipBehavior: Clip.none, children: children),
-    );
   }
 
-  Widget _hand(List<Rect> slots, double k) {
-    final m = tutorialMove!;
-    final from = slots[m.from], to = slots[m.to];
-    final phase = (clock % 2.4) / 2.4;
-    final target = selected == null ? from : to;
-    final bob = sin(phase * pi * 2) * 8;
-    return Positioned.fill(
-      child: IgnorePointer(
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: target.center.dx - 18 * k,
-              top: target.bottom - 30 * k + bob,
-              child: Icon(
-                Icons.touch_app_rounded,
-                size: 64 * k,
-                color: Colors.white,
-                shadows: const [Shadow(color: Color(0xAA000000), blurRadius: 10)],
-              ),
-            ),
-            Positioned(left: 16, right: 16, top: 8, child: Center(child: _bubble(selected == null ? 'Tap this cup to pick it up.' : 'Now tap this cup to pour.', k))),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _bubble(String text, double k) => Container(
-    padding: EdgeInsets.symmetric(horizontal: 16 * k, vertical: 10 * k),
-    constraints: BoxConstraints(maxWidth: 360 * k),
-    decoration: BoxDecoration(
-      color: Palette.cream,
-      borderRadius: BorderRadius.circular(18 * k),
-      boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 10)],
-    ),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 17 * k, fontWeight: FontWeight.w800, color: Palette.deep),
-    ),
-  );
-
-  Widget _tipBox(String text, double k) => Positioned(
-    left: 16,
-    right: 16,
-    top: 8,
-    child: GestureDetector(
-      onTap: () => setState(() => tip = null),
-      child: Center(child: _bubble('$text\n(Tap to close)', k)),
-    ),
-  );
-
-  Widget _toastBox(String text, double k, double t) => Positioned(
-    left: 16,
-    right: 16,
-    bottom: 6,
-    child: IgnorePointer(
-      child: Opacity(
-        opacity: t > 2.2 ? ((2.6 - t) / 0.4).clamp(0.0, 1.0) : 1,
-        child: Center(child: _bubble(text, k)),
-      ),
-    ),
-  );
-
-  Widget _stuckCard() => CenterCard(
-    key: const Key('stuck_card'),
-    children: [
-      const Icon(Icons.local_cafe_rounded, size: 52, color: Palette.brown),
-      const SizedBox(height: 8),
-      const Text(
-        'No more moves',
-        style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Palette.deep),
-      ),
-      const SizedBox(height: 6),
-      const Text(
-        'Go back a move, add a cup, or start again.',
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 16, color: Palette.soft, fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 18),
-      BigButton(
-        key: const Key('stuck_undo'),
-        text: 'Undo',
-        icon: Icons.undo_rounded,
-        onTap: () {
-          setState(() => stuck = false);
-          _undo();
-        },
-      ),
-      const SizedBox(height: 10),
-      if (!extraUsed) ...[
-        BigButton(
-          key: const Key('stuck_extra'),
-          text: 'Add a cup',
-          icon: Icons.add_rounded,
-          color: Palette.green,
-          onTap: () {
-            setState(() => stuck = false);
-            _extraCup();
-          },
-        ),
-        const SizedBox(height: 10),
-      ],
-      BigButton(key: const Key('stuck_restart'), text: 'Start again', icon: Icons.refresh_rounded, color: Palette.brown, onTap: _restart),
-    ],
-  );
-
-  Widget _winCard(double k) {
-    final last = !widget.daily && widget.levelNumber >= levelCount;
+  Widget _popView(_Pop p, Size sz) {
+    final t = (p.age / 0.9).clamp(0.0, 1.0);
+    final item = min(sz.width / 3.3, sz.height * 0.52);
+    final scale = 1 + 0.5 * Curves.easeOut.transform(min(1, t * 2));
+    final fade = 1 - Curves.easeIn.transform(t);
     return Stack(
-      fit: StackFit.expand,
+      clipBehavior: Clip.none,
       children: [
-        CenterCard(
-          key: const Key('win_card'),
-          children: [
-            Image.asset('assets/ui/trophy.png', height: 96),
-            const SizedBox(height: 4),
-            Stars(count: stars, size: 40),
-            const SizedBox(height: 8),
-            Text(
-              widget.daily ? 'Daily puzzle done!' : (last ? 'You finished every level!' : 'Level ${widget.levelNumber} done!'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Palette.deep),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset('assets/ui/coin.png', width: 30, height: 30),
-                const SizedBox(width: 6),
-                Text(
-                  '+$earned coins',
-                  key: const Key('earned'),
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Palette.brown),
-                ),
-              ],
-            ),
-            if (!widget.daily && st.streak >= 2) ...[
-              const SizedBox(height: 8),
-              Text(
-                streakGift ? 'Win streak ${st.streak}! You got a free hint.' : 'Win streak ${st.streak}. Win ${Coins.streakForHint - st.streak % Coins.streakForHint} more for a free hint.',
-                key: const Key('streak'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFFD9611E)),
-              ),
-            ],
-            const SizedBox(height: 18),
-            BigButton(key: const Key('next'), text: widget.daily || last ? 'Back to the café' : 'Next level', icon: Icons.arrow_forward_rounded, onTap: _next),
-            if (!doubled && s.ads.hasReward) ...[
-              const SizedBox(height: 10),
-              BigButton(key: const Key('double'), text: 'Double coins', icon: Icons.play_circle_fill_rounded, color: Palette.green, onTap: _double),
-            ],
-          ],
-        ),
-        IgnorePointer(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 1600),
-            builder: (_, t, _) => Opacity(
-              opacity: (1 - t * 0.8).clamp(0.0, 1.0),
-              child: Align(
-                alignment: Alignment(0, -0.6 + t * 0.3),
-                child: Transform.scale(
-                  scale: 0.6 + t * 0.9,
-                  child: Image.asset('assets/ui/confetti.png', width: 420 * k),
-                ),
-              ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: sz.height * 0.08,
+          child: Opacity(
+            opacity: fade,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [for (var i = 0; i < 3; i++) Transform.translate(offset: Offset(0, -t * 30), child: Transform.scale(scale: scale, child: Image.asset(foodImage(p.food), width: item, height: item)))],
             ),
           ),
         ),
+        // sparkles
+        for (var k = 0; k < 8; k++)
+          Positioned(
+            left: sz.width / 2 + cos(k * pi / 4) * sz.width * 0.45 * t - 9,
+            top: sz.height / 2 + sin(k * pi / 4) * sz.height * 0.6 * t - 9,
+            child: Opacity(opacity: fade, child: Image.asset('assets/items/glowing_star.png', width: 18, height: 18)),
+          ),
+        if (p.combo >= 2)
+          Positioned.fill(child: Center(child: Opacity(opacity: fade, child: Transform.translate(offset: Offset(0, -sz.height * 0.6 - t * 30), child: OutlinedText('Combo x${p.combo}!', size: 22, color: Palette.gold))))),
       ],
     );
   }
-}
 
-class _CoinsDialog extends StatelessWidget {
-  const _CoinsDialog({required this.cost, required this.what, required this.coins, required this.video});
-  final int cost, coins;
-  final String what;
-  final bool video;
-  @override
-  Widget build(BuildContext context) => Dialog(
-    backgroundColor: Palette.cream,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+  Widget _boosters() {
+    Widget b(String key, String img, String label, int price, VoidCallback onTap) => GestureDetector(
+      key: ValueKey(key),
+      onTap: onTap,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Image.asset('assets/ui/coins-small.png', height: 70),
-          const SizedBox(height: 8),
-          const Text(
-            'Not enough coins',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Palette.deep),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            video ? '$what costs $cost coins. You have $coins.\nWatch a short video to get it free.' : '$what costs $cost coins. You have $coins.\nWin levels to earn more coins.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 16, color: Palette.soft, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 16),
-          if (video) ...[
-            BigButton(key: const Key('watch'), text: 'Watch video', icon: Icons.play_circle_fill_rounded, color: Palette.green, width: 240, onTap: () => Navigator.of(context).pop(true)),
-            const SizedBox(height: 8),
-          ],
-          TextButton(
-            key: const Key('not_now'),
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(
-              video ? 'Not now' : 'OK',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Palette.brown),
+          Container(
+            width: 58,
+            height: 58,
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Color(0xFFDDEEFF)]),
+              border: Border.all(color: Palette.blue, width: 3),
+              boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 3))],
             ),
+            child: Image.asset(img),
           ),
+          const SizedBox(height: 2),
+          Row(mainAxisSize: MainAxisSize.min, children: [Image.asset('assets/items/coin.png', width: 15), Text(' $price', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Palette.navy))]),
+          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF5B6B80))),
         ],
       ),
-    ),
-  );
-}
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          b('undo', 'assets/items/gear.png', 'Undo', Coins.undo, _undo),
+          b('hint', 'assets/items/light_bulb.png', 'Hint', Coins.hint, _hint),
+          b('shuffle', 'assets/items/basket.png', 'Shuffle', Coins.shuffle, _shuffle),
+          b('time', 'assets/items/hourglass_done.png', '+${Coins.extraSeconds}s', Coins.time, _addTime),
+        ],
+      ),
+    );
+  }
 
-class _StreamPainter extends CustomPainter {
-  _StreamPainter(this.from, this.to, this.color, this.light, this.width, this.f);
-  final Offset from, to;
-  final Color color, light;
-  final double width, f;
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Thin at the start and end of the pour.
-    final w = width * (f < 0.12 ? f / 0.12 : (f > 0.88 ? (1 - f) / 0.12 : 1)).clamp(0.15, 1.0);
-    final ctrl = Offset(from.dx + (to.dx - from.dx) * 0.15, from.dy + (to.dy - from.dy) * 0.1);
-    final path = Path()
-      ..moveTo(from.dx, from.dy)
-      ..quadraticBezierTo(ctrl.dx, ctrl.dy, to.dx, to.dy);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w
-        ..strokeCap = StrokeCap.round,
+  // --- restock levels ---
+
+  Widget _restockView(Size area, FridgeTheme theme) {
+    final rs = restock!;
+    final rows = rs.shelves.length;
+    final basketH = min(120.0, area.height * 0.2);
+    final fridgeArea = Size(area.width, area.height - basketH - 10);
+    const pad = 22.0;
+    final rowH = (fridgeArea.height - pad * 2) / rows;
+    final cols = rs.shelves.first.length;
+    final cw = (fridgeArea.width - pad * 2) / cols;
+    final item = min(cw * 0.78, rowH * 0.72);
+    final shelfRects = [for (var r = 0; r < rows; r++) Rect.fromLTWH(pad, pad + r * rowH, fridgeArea.width - pad * 2, rowH)];
+    final next = rs.queue.take(3).toList();
+    return Column(
+      children: [
+        SizedBox(
+          width: fridgeArea.width,
+          height: fridgeArea.height,
+          child: _fridgeBody(fridgeArea, theme, shelfRects, children: [
+            for (var r = 0; r < rows; r++)
+              for (var c = 0; c < cols; c++)
+                Positioned(
+                  left: pad + c * cw + (cw - item) / 2,
+                  top: pad + r * rowH + rowH - item - 6,
+                  width: item,
+                  height: item,
+                  child: DragTarget<String>(
+                    onWillAcceptWithDetails: (d) => !rs.filled[r][c],
+                    onAcceptWithDetails: (d) => _place(d.data, r, c),
+                    builder: (_, cand, _) => rs.filled[r][c]
+                        ? TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 1.35, end: 1),
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutBack,
+                            builder: (_, v, child) => Transform.scale(scale: v, child: child),
+                            child: Image.asset(foodImage(rs.shelves[r][c])),
+                          )
+                        : Opacity(
+                            opacity: cand.isNotEmpty ? 0.55 : 0.22,
+                            child: ColorFiltered(colorFilter: const ColorFilter.mode(Color(0xFF6E86A6), BlendMode.srcIn), child: Image.asset(foodImage(rs.shelves[r][c]))),
+                          ),
+                  ),
+                ),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          height: basketH,
+          decoration: BoxDecoration(
+            color: const Color(0xFFE9C79A),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFFB98A52), width: 4),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (final f in next)
+                Draggable<String>(
+                  data: f,
+                  onDragStarted: () => s.sfx.play('pick'),
+                  feedback: SizedBox(width: item * 1.15, height: item * 1.15, child: Image.asset(foodImage(f))),
+                  childWhenDragging: SizedBox(width: basketH * 0.7, height: basketH * 0.7),
+                  child: GestureDetector(onTap: () => _autoPlace(f), child: Image.asset(foodImage(f), width: basketH * 0.7, height: basketH * 0.7)),
+                ),
+              if (next.isEmpty) const OutlinedText('All done!', size: 24),
+            ],
+          ),
+        ),
+      ],
     );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = light.withValues(alpha: 0.7)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w * 0.3
-        ..strokeCap = StrokeCap.round,
-    );
-    // A little splash where it lands.
-    final r = Random((f * 20).floor());
-    for (var i = 0; i < 4; i++) {
-      final o = Offset(to.dx + (r.nextDouble() - 0.5) * width * 2.4, to.dy - r.nextDouble() * width * 1.2);
-      canvas.drawCircle(o, width * 0.18, Paint()..color = color.withValues(alpha: 0.8));
+  }
+
+  void _place(String food, int r, int c) {
+    final rs = restock!;
+    if (rs.place(food, r, c)) {
+      s.sfx.play('place');
+      s.sfx.buzz();
+      coinsThisLevel += 1;
+      if (rs.done) _win();
+    } else {
+      s.sfx.play('nope');
+    }
+    setState(() {});
+  }
+
+  /// Tapping a food in the basket puts it in its first free place.
+  void _autoPlace(String food) {
+    final rs = restock!;
+    for (var r = 0; r < rs.shelves.length; r++) {
+      for (var c = 0; c < rs.shelves[r].length; c++) {
+        if (!rs.filled[r][c] && rs.shelves[r][c] == food) {
+          _place(food, r, c);
+          return;
+        }
+      }
     }
   }
 
-  @override
-  bool shouldRepaint(covariant _StreamPainter old) => true;
-}
-
-class _ArrowPainter extends CustomPainter {
-  _ArrowPainter(this.from, this.to, this.t);
-  final Rect from, to;
-  final double t;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final a = Offset(from.center.dx, from.top - 8);
-    final b = Offset(to.center.dx, to.top - 8);
-    final mid = Offset((a.dx + b.dx) / 2, min(a.dy, b.dy) - 50 - (a.dx - b.dx).abs() * 0.15);
-    final path = Path()
-      ..moveTo(a.dx, a.dy)
-      ..quadraticBezierTo(mid.dx, mid.dy, b.dx, b.dy);
-    final pulse = 0.6 + 0.4 * sin(t * 6).abs();
-    final paint = Paint()
-      ..color = Palette.gold.withValues(alpha: pulse)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 7
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = const Color(0x88000000)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 11
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.drawPath(path, paint);
-    // Arrow head pointing down into the target cup.
-    final dir = (b - Offset.lerp(mid, b, 0.85)!);
-    final ang = atan2(dir.dy, dir.dx);
-    final head = Path()
-      ..moveTo(b.dx, b.dy + 6)
-      ..lineTo(b.dx - 18 * cos(ang - 0.5), b.dy + 6 - 18 * sin(ang - 0.5))
-      ..lineTo(b.dx - 18 * cos(ang + 0.5), b.dy + 6 - 18 * sin(ang + 0.5))
-      ..close();
-    canvas.drawPath(head, Paint()..color = Palette.gold.withValues(alpha: pulse));
-  }
-
-  @override
-  bool shouldRepaint(covariant _ArrowPainter old) => true;
-}
-
-class _SparklePainter extends CustomPainter {
-  _SparklePainter(this.t, this.seed);
-  final double t;
-  final int seed;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Random(seed);
-    final c = Offset(size.width / 2, size.height * 0.45);
-    const colors = [Palette.gold, Palette.pink, Colors.white, Color(0xFF7FD3FF)];
-    for (var i = 0; i < 14; i++) {
-      final a = r.nextDouble() * pi * 2;
-      final d = size.width * (0.3 + r.nextDouble() * 0.9) * Curves.easeOut.transform(t);
-      final p = c + Offset(cos(a) * d, sin(a) * d * 0.9);
-      canvas.save();
-      canvas.translate(p.dx, p.dy);
-      canvas.drawPath(starPath(size.width * 0.07 * (1 - t * 0.6)), Paint()..color = colors[i % colors.length].withValues(alpha: (1 - t).clamp(0.0, 1.0)));
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SparklePainter old) => true;
-}
-
-/// A wooden café shelf with a soft shadow under it.
-class _ShelfPainter extends CustomPainter {
-  _ShelfPainter(this.k);
-  final double k;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final topY = 6 * k, faceY = 15 * k, faceB = 27 * k;
-    canvas.drawRect(
-      Rect.fromLTRB(6, faceB, w - 6, size.height),
-      Paint()
-        ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x66000000), Color(0x00000000)])
-            .createShader(Rect.fromLTRB(0, faceB, w, size.height)),
-    );
-    final topFace = Path()
-      ..moveTo(10 * k, topY)
-      ..lineTo(w - 10 * k, topY)
-      ..lineTo(w, faceY)
-      ..lineTo(0, faceY)
-      ..close();
-    canvas.drawPath(
-      topFace,
-      Paint()
-        ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE2B57E), Color(0xFFC9935A)])
-            .createShader(Rect.fromLTRB(0, topY, w, faceY)),
-    );
-    final face = RRect.fromRectAndCorners(Rect.fromLTRB(0, faceY, w, faceB), bottomLeft: Radius.circular(4 * k), bottomRight: Radius.circular(4 * k));
-    canvas.drawRRect(
-      face,
-      Paint()
-        ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFA8693A), Color(0xFF7B4724)])
-            .createShader(face.outerRect),
-    );
-    // Wood grain.
-    final grain = Paint()
-      ..color = const Color(0x22000000)
-      ..strokeWidth = 1;
-    for (var x = 30.0; x < w; x += 57) {
-      canvas.drawLine(Offset(x, faceY + 3 * k), Offset(x + 40, faceY + 4 * k), grain);
-      canvas.drawLine(Offset(x + 18, faceB - 4 * k), Offset(x + 70, faceB - 5 * k), grain);
-    }
-    canvas.drawLine(Offset(0, faceY), Offset(w, faceY), Paint()
-      ..color = const Color(0x55FFF1D6)
-      ..strokeWidth = 1.2);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ShelfPainter old) => old.k != k;
-}
-
-/// The game's background: a clean, warm café glow with soft lights, in each world's colours.
-class _Backdrop extends CustomPainter {
-  _Backdrop(this.world);
-  final int world;
-
-  // Top, middle and bottom colours, and the colour of the soft lights.
-  static const _palettes = <int, List<Color>>{
-    1: [Color(0xFF3A2216), Color(0xFF8A5A36), Color(0xFF2A170D), Color(0xFFFFD79A)],
-    2: [Color(0xFF16332A), Color(0xFF4F7F4A), Color(0xFF0F2219), Color(0xFFE6F7B0)],
-    3: [Color(0xFF3A1B33), Color(0xFF8A4E6F), Color(0xFF26101F), Color(0xFFFFC7DD)],
-    4: [Color(0xFF0E3A4A), Color(0xFF3F8FA0), Color(0xFF0A2632), Color(0xFFFFF1B8)],
-    5: [Color(0xFF141533), Color(0xFF3D3070), Color(0xFF0B0B1E), Color(0xFFFFD38A)],
-    6: [Color(0xFF1A2C45), Color(0xFF5E7FA8), Color(0xFF101C2E), Color(0xFFE8F4FF)],
-    7: [Color(0xFF1E3A1E), Color(0xFF6A8F4A), Color(0xFF122412), Color(0xFFFFF3B0)],
-    8: [Color(0xFF24140B), Color(0xFF6B4026), Color(0xFF150A05), Color(0xFFFFB866)],
-    9: [Color(0xFF3F1C2E), Color(0xFFB0607E), Color(0xFF2A111E), Color(0xFFFFE0EC)],
-    10: [Color(0xFF3F1F0E), Color(0xFFC0682E), Color(0xFF2A1207), Color(0xFFFFE6A8)],
-  };
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = _palettes[world] ?? _palettes[1]!;
-    final all = Offset.zero & size;
-    canvas.drawRect(
-      all,
-      Paint()
-        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c[0], c[1], c[2]], stops: const [0, 0.5, 1]).createShader(all),
-    );
-    // A warm glow behind the cups.
-    canvas.drawRect(
-      all,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(0, -0.15),
-          radius: 0.75,
-          colors: [c[3].withValues(alpha: 0.28), c[3].withValues(alpha: 0.0)],
-        ).createShader(all),
-    );
-    // Soft out-of-focus café lights.
-    final r = Random(world * 97 + 11);
-    for (var k = 0; k < 18; k++) {
-      final rad = size.shortestSide * (0.03 + r.nextDouble() * 0.07);
-      final pos = Offset(size.width * r.nextDouble(), size.height * (0.04 + r.nextDouble() * 0.92));
-      canvas.drawCircle(
-        pos,
-        rad,
-        Paint()
-          ..color = c[3].withValues(alpha: 0.05 + r.nextDouble() * 0.1)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, rad * 0.35),
-      );
-    }
-    // Darker edges, like a photo.
-    canvas.drawRect(
-      all,
-      Paint()
-        ..shader = RadialGradient(
-          radius: 1.05,
-          colors: [Colors.black.withValues(alpha: 0), Colors.black.withValues(alpha: 0.38)],
-          stops: const [0.6, 1],
-        ).createShader(all),
+  Widget _winPanel() {
+    return Container(
+      color: const Color(0x88102340),
+      child: Panel(
+        title: restock != null ? 'Restocked!' : 'Fridge sorted!',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < 3; i++)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: i == 1 ? 14 : 0, left: 4, right: 4),
+                    child: Opacity(opacity: i < starCount ? 1 : 0.25, child: Image.asset('assets/items/star.png', width: i == 1 ? 70 : 56)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset('assets/items/coin.png', width: 40),
+                const SizedBox(width: 8),
+                OutlinedText('+$earned', size: 36, color: Palette.gold),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (!doubled && s.ads.hasReward)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ChunkyButton(
+                  width: 250,
+                  color: Palette.purple,
+                  onTap: _double,
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_circle_fill, color: Colors.white), SizedBox(width: 8), OutlinedText('2x coins', size: 22)]),
+                ),
+              ),
+            ChunkyButton(key: const ValueKey('next'), width: 250, onTap: _next, child: const OutlinedText('Next level', size: 22)),
+          ],
+        ),
+      ),
     );
   }
-
-  @override
-  bool shouldRepaint(covariant _Backdrop old) => old.world != world;
 }
+
+/// Opens the shop from anywhere.
+void openShop(BuildContext context, Services s, {bool themes = false}) {
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShopScreen(services: s, startOnThemes: themes)));
+}
+

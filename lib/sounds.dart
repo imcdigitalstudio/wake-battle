@@ -12,14 +12,14 @@ class Sfx {
   final _next = <String, int>{};
   bool _ready = false;
 
-  static const names = ['tap', 'pour', 'serve', 'win', 'nope', 'button', 'melt', 'unlock', 'coin'];
+  static const names = ['pick', 'drop', 'pop', 'combo', 'win', 'nope', 'button', 'coin', 'tick', 'lose', 'place'];
 
   Future<void> init() async {
     try {
       AudioCache.instance = AudioCache(prefix: 'assets/sounds/');
       await AudioPlayer.global.setAudioContext(AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build());
       for (final n in names) {
-        final count = n == 'pour' || n == 'tap' ? 4 : 2;
+        final count = n == 'pick' || n == 'drop' || n == 'place' ? 4 : 2;
         final list = <AudioPlayer>[];
         for (var i = 0; i < count; i++) {
           final p = AudioPlayer();

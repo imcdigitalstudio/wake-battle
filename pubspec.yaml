@@ -1,5 +1,5 @@
-name: pour_cafe
-description: "Pour Café: Pour & Sort by IMC DIGITAL STUDIO"
+name: fridge_restock
+description: "Fridge Restock: Sort & Fill by IMC DIGITAL STUDIO"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -26,10 +26,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/cups/
-    - assets/drinks/
-    - assets/ui/
-    - assets/backgrounds/
+    - assets/items/
+    - assets/art/
     - assets/sounds/
   fonts:
     - family: Inter

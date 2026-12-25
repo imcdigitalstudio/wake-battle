@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fridge_restock/game_screen.dart';
+import 'package:fridge_restock/main.dart';
+import 'package:fridge_restock/services.dart';
+import 'package:fridge_restock/shop_screen.dart';
+import 'package:fridge_restock/state.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pour_cafe/game_screen.dart';
-import 'package:pour_cafe/levels.dart';
-import 'package:pour_cafe/main.dart';
-import 'package:pour_cafe/services.dart';
-import 'package:pour_cafe/state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Plays the game on a real phone or simulator: home, two levels, the shop.
@@ -17,55 +17,49 @@ Future<void> _wait(WidgetTester t, int ms) async {
   }
 }
 
-/// Waits until [f] shows, for slow phones and emulators.
-Future<void> _until(WidgetTester t, Finder f, {int ms = 20000}) async {
+Future<void> _until(WidgetTester t, Finder f, {int ms = 30000}) async {
   final end = DateTime.now().add(Duration(milliseconds: ms));
   while (f.evaluate().isEmpty && DateTime.now().isBefore(end)) {
     await _wait(t, 100);
   }
 }
 
-Future<void> _play(WidgetTester t, int n) async {
-  await _until(t, find.byKey(const ValueKey('cup_0')));
+Future<void> _solve(WidgetTester t) async {
+  await _until(t, find.byKey(const ValueKey('box_0')));
   await _wait(t, 500);
-  final state = t.state(find.byType(GameScreen)) as dynamic;
-  final b = (state.board as Board).copy();
-  final moves = solve(b, nodeLimit: 120000)!;
+  final st = t.state(find.byType(GameScreen)) as dynamic;
+  final moves = List.of((st.board as dynamic).solution as List);
+  final plan = (st.board as dynamic).copy();
   for (final m in moves) {
-    await _until(t, find.byKey(ValueKey('cup_${m.from}')));
-    await t.tap(find.byKey(ValueKey('cup_${m.from}')));
-    await _wait(t, 250);
-    await t.tap(find.byKey(ValueKey('cup_${m.to}')));
-    await _wait(t, 1300);
+    final food = plan.boxes[m.fromBox].front[m.fromSlot];
+    plan.apply(m);
+    final slot = (st.board as dynamic).boxes[m.fromBox].front.indexOf(food);
+    await t.tap(find.byKey(ValueKey('item_${m.fromBox}_$slot')));
+    await _wait(t, 200);
+    await t.tap(find.byKey(ValueKey('box_${m.toBox}')));
+    await _wait(t, 450);
   }
-  await _until(t, find.byKey(const Key('win_card')));
-  expect(find.byKey(const Key('win_card')), findsOneWidget, reason: 'level $n won');
 }
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
   testWidgets('play two levels and open the shop', (t) async {
     SharedPreferences.setMockInitialValues({});
     final s = Services(await GameState.load());
-    await t.pumpWidget(PourCafeApp(services: s));
+    await t.pumpWidget(FridgeApp(services: s));
     await s.sfx.init();
-    await _until(t, find.text('Play  Level 1'));
-    expect(find.text('Play  Level 1'), findsOneWidget);
-    await t.tap(find.byKey(const Key('play')));
-    await _wait(t, 1500);
-    await _play(t, 1);
-    await t.tap(find.byKey(const Key('next')));
-    await _wait(t, 2000);
-    expect(find.text('Level 2'), findsWidgets);
-    await _play(t, 2);
-    await t.tap(find.byKey(const Key('next')));
-    await _wait(t, 2000);
-    await t.tap(find.byKey(const Key('back')));
-    await _wait(t, 1200);
-    await _until(t, find.byKey(const Key('shop')));
-    await t.tap(find.byKey(const Key('shop')));
-    await _wait(t, 1200);
-    expect(find.text('Everything + No ads'), findsOneWidget);
+    await _until(t, find.byKey(const ValueKey('play')));
+    await t.tap(find.byKey(const ValueKey('play')));
+    await _solve(t);
+    await _until(t, find.byKey(const ValueKey('next')));
+    expect(find.byKey(const ValueKey('next')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('next')));
+    await _solve(t);
+    await _until(t, find.byKey(const ValueKey('next')));
     expect(s.state.level, 3);
+    await t.pumpWidget(FridgeApp(services: s, home: ShopScreen(services: s)));
+    await _wait(t, 800);
+    expect(find.text('VIP Pack'), findsOneWidget);
   });
 }
