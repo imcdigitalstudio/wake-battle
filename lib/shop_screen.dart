@@ -238,15 +238,9 @@ class _ShopScreenState extends State<ShopScreen> {
           Expanded(
             child: AspectRatio(
               aspectRatio: 0.62,
-              child: Container(
-                decoration: BoxDecoration(color: t.body, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.edge, width: 3)),
-                child: Column(
-                  children: [
-                    Expanded(flex: 2, child: Container(margin: const EdgeInsets.all(5), decoration: BoxDecoration(color: t.inside, borderRadius: BorderRadius.circular(8)))),
-                    Container(height: 3, color: t.edge),
-                    Expanded(flex: 3, child: Container(margin: const EdgeInsets.all(5), decoration: BoxDecoration(color: t.inside, borderRadius: BorderRadius.circular(8)))),
-                  ],
-                ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.asset('assets/game/thumb_${t.id}.jpg', fit: BoxFit.cover),
               ),
             ),
           ),

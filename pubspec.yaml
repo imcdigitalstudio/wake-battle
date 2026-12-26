@@ -28,6 +28,8 @@ flutter:
   assets:
     - assets/items/
     - assets/art/
+    - assets/game/
+    - assets/game/food/
     - assets/sounds/
   fonts:
     - family: Inter

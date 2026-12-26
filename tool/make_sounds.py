@@ -59,4 +59,14 @@ save('coin', mix([(0, tone(1568, 0.08, 0.05)), (0.055, tone(2093, 0.25, 0.12))],
 # tick: clock tick
 n = int(SR * 0.05); t = np.arange(n) / SR
 save('tick', np.sin(2*np.pi*3000*t) * env(n, 0.0005, 0.006), 0.4)
+# ASMR landing sounds, one per kind of food
+n = int(SR * 0.35); t = np.arange(n) / SR
+metal = sum(a * np.sin(2*np.pi*f*t) * env(n, 0.0005, r) for f, r, a in [(2630, 0.09, 1), (4170, 0.06, 0.6), (6020, 0.04, 0.35), (1180, 0.05, 0.4)])
+save('place_can', metal + lowpass(rng.standard_normal(n), 3) * env(n, 0.0005, 0.004) * 0.8, 0.55)
+glass = sum(a * np.sin(2*np.pi*f*t) * env(n, 0.0005, r) for f, r, a in [(1720, 0.12, 1), (3460, 0.08, 0.5), (5210, 0.05, 0.25)])
+save('place_glass', glass + np.sin(2*np.pi*140*t) * env(n, 0.001, 0.03) * 0.8, 0.55)
+soft = np.sin(2*np.pi*(180 - 60*t/0.35)*t) * env(n, 0.001, 0.035) + lowpass(rng.standard_normal(n), 8) * env(n, 0.0008, 0.012) * 0.9
+save('place_soft', soft, 0.65)
+fruit = np.sin(2*np.pi*(120 + 40*np.exp(-t/0.02))*t) * env(n, 0.002, 0.05) + lowpass(rng.standard_normal(n), 14) * env(n, 0.001, 0.02) * 0.6
+save('place_fruit', fruit, 0.7)
 print('sounds ok')

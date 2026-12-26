@@ -24,19 +24,19 @@ Future<void> _until(WidgetTester t, Finder f, {int ms = 30000}) async {
 }
 
 Future<void> _solve(WidgetTester t) async {
-  await _until(t, find.byKey(const ValueKey('box_0')));
-  await _wait(t, 500);
+  await _until(t, find.byKey(const ValueKey('magic')));
+  await _wait(t, 800);
   final st = t.state(find.byType(GameScreen)) as dynamic;
-  final moves = List.of((st.board as dynamic).solution as List);
-  final plan = (st.board as dynamic).copy();
-  for (final m in moves) {
-    final food = plan.boxes[m.fromBox].front[m.fromSlot];
-    plan.apply(m);
-    final slot = (st.board as dynamic).boxes[m.fromBox].front.indexOf(food);
-    await t.tap(find.byKey(ValueKey('item_${m.fromBox}_$slot')));
-    await _wait(t, 200);
-    await t.tap(find.byKey(ValueKey('box_${m.toBox}')));
-    await _wait(t, 450);
+  var guard = 0;
+  while (!(st.over as bool) && guard++ < 200) {
+    final cs = List<Offset>.from(st.trayCenters as List);
+    final i = cs.indexWhere((o) => o.dx >= 0);
+    if (i < 0) {
+      await _wait(t, 150);
+      continue;
+    }
+    await t.tapAt(cs[i]);
+    await _wait(t, 120);
   }
 }
 
@@ -60,7 +60,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('next')));
     // let the next level finish opening before going home
     await _wait(t, 2500);
-    await _until(t, find.byKey(const ValueKey('box_0')));
+    await _until(t, find.byKey(const ValueKey('magic')));
     await t.tap(find.byKey(const ValueKey('home')));
     await _wait(t, 1500);
     await _until(t, find.byKey(const ValueKey('shop')));

@@ -50,7 +50,7 @@ Future<void> settle(WidgetTester t, {int frames = 30, int ms = 33}) async {
 }
 
 Future<void> warm(WidgetTester t) async {
-  await t.runAsync(() => Future.delayed(const Duration(milliseconds: 1500)));
+  await t.runAsync(() => Future.delayed(const Duration(milliseconds: 3000)));
   for (final e in find.byType(Image).evaluate()) {
     final w = e.widget as Image;
     await t.runAsync(() => precacheImage(w.image, e));
@@ -82,23 +82,36 @@ void main() {
       await settle(t, frames: 10);
       await shot(t, '2_level_$lv');
     }
-    // play level 1 with its saved way to finish
-    await t.pumpWidget(wrap(s, GameScreen(key: const ValueKey('p1'), services: s, level: 1)));
+    // play level 3: drag one food (picture mid-drag), then tap the rest
+    await t.pumpWidget(wrap(s, GameScreen(key: const ValueKey('p1'), services: s, level: 3)));
     await warm(t);
-    await settle(t, frames: 5);
+    await settle(t, frames: 20);
     final st = t.state(find.byType(GameScreen)) as dynamic;
-    final moves = List.of((st.board as dynamic).solution as List);
-    final plan = (st.board as dynamic).copy();
-    for (var i = 0; i < moves.length; i++) {
-      final m = moves[i];
-      final food = plan.boxes[m.fromBox].front[m.fromSlot];
-      plan.apply(m);
-      final slot = (st.board as dynamic).boxes[m.fromBox].front.indexOf(food);
-      await t.tap(find.byKey(ValueKey('item_${m.fromBox}_$slot')));
-      await settle(t, frames: 4);
-      await t.tap(find.byKey(ValueKey('box_${m.toBox}')));
-      await settle(t, frames: i == moves.length - 2 ? 8 : 12);
-      if (i == moves.length - 2) await shot(t, '3_pop');
+    final centers = List<Offset>.from(st.trayCenters as List);
+    final first = centers.indexWhere((o) => o.dx >= 0);
+    final lv = st.lv;
+    final key = lv.queue[st.tray[first] as int] as String;
+    final z = lv.zoneFor(key) as int;
+    final target = (st.zoneRects as Map)[z] as Rect;
+    final g = await t.startGesture(centers[first]);
+    for (var i = 1; i <= 10; i++) {
+      await g.moveTo(Offset.lerp(centers[first], target.center + const Offset(0, 40), i / 10)!);
+      await settle(t, frames: 1);
+    }
+    await shot(t, '3_drag');
+    await g.up();
+    await settle(t, frames: 15);
+    var guard = 0;
+    while (!(st.over as bool) && guard++ < 80) {
+      final cs = List<Offset>.from(st.trayCenters as List);
+      final i = cs.indexWhere((o) => o.dx >= 0);
+      if (i < 0) {
+        await settle(t, frames: 5);
+        continue;
+      }
+      await t.tapAt(cs[i]);
+      await settle(t, frames: 3);
+      if (guard == 6) await shot(t, '3_pop');
     }
     await warm(t);
     await settle(t, frames: 20);

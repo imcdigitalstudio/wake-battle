@@ -15,25 +15,25 @@ class Products {
   static Set<String> get all => {removeAds, allThemes, vip, coinsSmall, coinsMedium, coinsBig};
 }
 
-/// A fridge colour.
+/// A fridge colour. Each one has its own 3D picture in assets/game.
 class FridgeTheme {
-  const FridgeTheme(this.id, this.name, this.body, this.inside, this.edge, {this.coins = 0});
+  const FridgeTheme(this.id, this.name, this.body, this.inside, this.edge, this.wall, {this.coins = 0});
   final String id;
   final String name;
   final Color body;
   final Color inside;
   final Color edge;
+  final Color wall;
   final int coins;
   bool get free => coins == 0;
 }
 
 const themes = [
-  FridgeTheme('white', 'Classic White', Color(0xFFF7F9FC), Color(0xFFEAF4FB), Color(0xFFC9D6E3)),
-  FridgeTheme('mint', 'Mint Retro', Color(0xFFBFEBDD), Color(0xFFEFFBF6), Color(0xFF79C7AE), coins: 2000),
-  FridgeTheme('pink', 'Pink Retro', Color(0xFFFFC9DA), Color(0xFFFFF1F6), Color(0xFFF08DAF), coins: 3500),
-  FridgeTheme('butter', 'Butter Yellow', Color(0xFFFFE9A8), Color(0xFFFFFBEA), Color(0xFFE8C25A), coins: 5000),
-  FridgeTheme('sky', 'Sky Blue', Color(0xFFBFE2FF), Color(0xFFF0F8FF), Color(0xFF6FB3EE), coins: 7000),
-  FridgeTheme('steel', 'Steel', Color(0xFF9AA6B2), Color(0xFFE9EEF2), Color(0xFF66727F), coins: 10000),
+  FridgeTheme('pink', 'Candy Pink', Color(0xFFF2389F), Color(0xFFFFFFFF), Color(0xFFFF7CC6), Color(0xFFFF7CC6)),
+  FridgeTheme('blue', 'Ocean Blue', Color(0xFF2563EB), Color(0xFFFFFFFF), Color(0xFF7FB2FF), Color(0xFF7FB2FF), coins: 2000),
+  FridgeTheme('mint', 'Fresh Mint', Color(0xFF12B886), Color(0xFFFFFFFF), Color(0xFF8CE9C9), Color(0xFF8CE9C9), coins: 3500),
+  FridgeTheme('purple', 'Grape Purple', Color(0xFF7C3AED), Color(0xFFFFFFFF), Color(0xFFC4A8FF), Color(0xFFC4A8FF), coins: 5000),
+  FridgeTheme('sun', 'Sunny Orange', Color(0xFFFF8A00), Color(0xFFFFFFFF), Color(0xFFFFD43B), Color(0xFFFFD43B), coins: 7000),
 ];
 
 FridgeTheme themeById(String id) => themes.firstWhere((t) => t.id == id, orElse: () => themes.first);

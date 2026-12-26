@@ -1,16 +1,52 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'ads.dart';
+import 'art.dart';
 import 'catalog.dart';
 import 'logic.dart';
 import 'services.dart';
 import 'shop_screen.dart';
 import 'widgets.dart';
 
-/// One level: sort the fridge before the time runs out, or restock it.
+/// Where things sit on this screen.
+class Geo {
+  Geo(Size size, double bottomPad, Layout layout, Art art) {
+    final w = size.width, h = size.height;
+    trayW = min(w * 0.94, 520.0);
+    trayH = trayW * art.trayH / art.trayW;
+    trayRect = Rect.fromLTWH((w - trayW) / 2, h - bottomPad - trayH, trayW, trayH);
+    // fit the width, but shrink on short screens so the tray never covers the fruit drawers
+    s = min(w / layout.w, (trayRect.top + 6) / (0.665 * layout.h));
+    ox = (w - layout.w * s) / 2;
+    oy = 0;
+    picW = layout.w * s;
+    picH = layout.h * s;
+  }
+  late final double trayW, trayH, s, ox, oy, picW, picH;
+  late final Rect trayRect;
+
+  Offset spot(SlotSpot p) => Offset(ox + p.x * picW, oy + p.y * picH);
+  double spotPpm(SlotSpot p, ZoneSpec z) => p.ppm * s * z.scale;
+  Offset cell(TrayCell c) => Offset(trayRect.left + c.x * trayW, trayRect.top + c.y * trayH);
+  double cellPpm(TrayCell c, String key) {
+    final fit = min(c.cell * 0.8 / (foodWidth[key] ?? 0.08), 0.17 / (foodHeight[key] ?? 0.1)).clamp(0.5, 1.5);
+    return c.ppm * (trayW / 1200) * fit;
+  }
+}
+
+class Flight {
+  Flight(this.key, this.from, this.fromPpm, this.to, this.toPpm, this.start, {this.zone, this.slot, this.cell, this.pitch = 45});
+  final String key;
+  final Offset from, to;
+  final double fromPpm, toPpm, start, pitch;
+  final int? zone, slot, cell;
+  static const dur = 0.32;
+}
+
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.services, required this.level});
   final Services services;
@@ -19,65 +55,69 @@ class GameScreen extends StatefulWidget {
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _Pop {
-  _Pop(this.box, this.food, this.combo);
-  final int box;
-  final String food;
-  final int combo;
-  double age = 0;
-}
-
 class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateMixin {
   Services get s => widget.services;
-  late LevelSpec spec;
-  late Board board;
-  Restock? restock;
-  final history = <Board>[];
-  late Ticker _ticker;
-  Duration _last = Duration.zero;
-  double timeLeft = 0;
-  double total = 1;
-  bool paused = false;
-  bool over = false;
-  bool won = false;
-  (int, int)? selected;
-  (int, int)? hintFrom;
-  int? hintTo;
-  final pops = <_Pop>[];
-  double lastClear = -10;
-  double clock = 0;
+  Art? art;
+  Level? lv;
+  late final Ticker _ticker;
+  double now = 0;
+  final watch = Stopwatch();
+
+  // tray: which queue food sits in each cell
+  final tray = <int?>[];
+  final trayIn = <int, double>{};
+  int nextQ = 0;
+  int placed = 0;
+
+  // dragging
+  int? dragCell;
+  Offset dragPos = Offset.zero;
+  Offset downPos = Offset.zero;
+  double downTime = 0;
+  bool moved = false;
+
+  final flights = <Flight>[];
+  final pending = <(int, int)>{};
+  final landed = <(int, int), double>{};
+  final zoneDoneAt = <int, double>{};
+  final wrongAt = <int, double>{};
+  double lastPlace = -9;
   int combo = 0;
-  int earned = 0;
+
+  bool over = false;
   int starCount = 0;
-  int lastTick = -1;
-  int coinsThisLevel = 0;
+  int earned = 0;
   bool doubled = false;
-  final rnd = Random();
+  Geo? geo;
+  final zoneRects = <int, Rect>{};
 
   @override
   void initState() {
     super.initState();
-    _start();
-    _ticker = createTicker(_tick)..start();
+    _ticker = createTicker((d) {
+      now = d.inMicroseconds / 1e6;
+      _tick();
+      if (mounted) setState(() {});
+    })..start();
+    _load();
   }
 
-  void _start() {
-    spec = LevelSpec.of(widget.level);
-    board = buildLevel(widget.level);
-    restock = spec.restock ? Restock.of(widget.level) : null;
-    history.clear();
-    total = spec.seconds.toDouble();
-    timeLeft = total;
-    over = false;
-    won = false;
-    paused = false;
-    selected = null;
-    hintFrom = null;
-    hintTo = null;
-    pops.clear();
-    combo = 0;
-    coinsThisLevel = 0;
-    doubled = false;
+  Future<void> _load() async {
+    final a = await Art.load();
+    await a.loadTheme(themeById(s.state.theme).id);
+    if (!mounted) return;
+    setState(() {
+      art = a;
+      lv = buildLevel(a.layout, widget.level);
+      tray
+        ..clear()
+        ..addAll(List<int?>.filled(a.cells.length, null));
+      for (var i = 0; i < tray.length && nextQ < lv!.queue.length; i++) {
+        tray[i] = nextQ++;
+        trayIn[i] = now + i * 0.05;
+      }
+      watch.start();
+    });
   }
 
   @override
@@ -86,274 +126,183 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
-  void _tick(Duration now) {
-    var dt = (now - _last).inMicroseconds / 1e6;
-    _last = now;
-    if (dt <= 0 || dt > 0.1) dt = 1 / 60;
-    clock += dt;
-    var changed = false;
-    if (pops.isNotEmpty) {
-      for (final p in pops) {
-        p.age += dt;
-      }
-      pops.removeWhere((p) => p.age > 0.9);
-      changed = true;
-    }
-    if (!over && !paused && restock == null) {
-      timeLeft = max(0, timeLeft - dt);
-      final sec = timeLeft.ceil();
-      if (sec <= 10 && sec != lastTick && sec > 0) {
-        lastTick = sec;
-        s.sfx.play('tick');
-      }
-      if (timeLeft <= 0) _lose('Time is up!');
-      changed = true;
-    }
-    if (changed && mounted) setState(() {});
-  }
+  // --- for the phone test ---
+  bool get busy => flights.isNotEmpty || lv == null || over;
+  List<Offset> get trayCenters => [
+    for (var i = 0; i < tray.length; i++)
+      if (tray[i] != null && geo != null) geo!.cell(art!.cells[i]) + Offset(0, -geo!.trayH * 0.12) else const Offset(-1, -1),
+  ];
 
   // --- moves ---
 
-  void _tryMove(int fromBox, int fromSlot, int toBox) {
-    if (over || fromBox == toBox) return;
-    final slot = board.freeSlot(toBox);
-    if (slot < 0) {
-      s.sfx.play('nope');
-      return;
-    }
-    final m = Move(fromBox, fromSlot, toBox, slot);
-    if (!board.canMove(m)) return;
-    history.add(board.copy());
-    if (history.length > 30) history.removeAt(0);
-    final r = board.apply(m);
-    selected = null;
-    hintFrom = null;
-    hintTo = null;
-    if (r.cleared != null) {
-      final quick = clock - lastClear < 3.5;
-      combo = quick ? combo + 1 : 1;
-      lastClear = clock;
-      pops.add(_Pop(r.clearedBox!, r.cleared!, combo));
-      coinsThisLevel += combo >= 2 ? 2 + combo : 2;
-      s.sfx.play(combo >= 2 ? 'combo' : 'pop');
-      s.sfx.buzz(strong: combo >= 3);
-    } else {
-      s.sfx.play('drop');
+  void _tick() {
+    if (flights.isEmpty) return;
+    final done = flights.where((f) => now - f.start >= Flight.dur).toList();
+    for (final f in done) {
+      flights.remove(f);
+      if (f.cell != null) {
+        tray[f.cell!] = _lifted.remove(f.cell!);
+        continue;
+      }
+      final z = f.zone!, sl = f.slot!;
+      pending.remove((z, sl));
+      landed[(z, sl)] = now;
+      final cls = art!.layout.zones[z].cls;
+      s.sfx.play(switch (cls) {
+        'can' => 'place_can',
+        'bottle' => 'place_glass',
+        'fruit' || 'lemon' => 'place_fruit',
+        _ => 'place_soft',
+      }, volume: 0.9);
       s.sfx.buzz();
+      if (lv!.nextFree(z) == null && !flights.any((g) => g.zone == z)) {
+        zoneDoneAt[z] = now;
+        s.sfx.play('combo', volume: 0.7);
+      }
     }
-    if (board.won) {
-      _win();
-    } else if (board.freeFront == 0) {
-      _lose('The fridge is full!');
-    }
-    setState(() {});
+    if (lv!.done && flights.isEmpty && !over) _win();
   }
 
-  void _tapItem(int box, int slot) {
-    if (over) return;
-    final sel = selected;
-    if (sel != null && sel.$1 != box) {
-      // a food is picked: tapping another box's food means "put it in that box"
-      _tryMove(sel.$1, sel.$2, box);
+  final _lifted = <int, int?>{};
+
+  void _place(int cell, Offset from, double fromPpm) {
+    final l = lv!, g = geo!, a = art!;
+    final qi = tray[cell] ?? _lifted[cell];
+    if (qi == null) return;
+    final key = l.queue[qi];
+    final z = l.zoneFor(key);
+    if (z == null) {
+      if (_lifted.containsKey(cell)) tray[cell] = _lifted.remove(cell);
       return;
     }
-    if (selected == (box, slot)) {
-      setState(() => selected = null);
+    final sl = l.nextFree(z)!;
+    l.filled[z][sl] = true;
+    pending.add((z, sl));
+    final zs = a.layout.zones[z];
+    final spot = zs.slots[sl];
+    flights.add(Flight(key, from, fromPpm, g.spot(spot), g.spotPpm(spot, zs), now, zone: z, slot: sl, pitch: spot.pitch));
+    tray[cell] = null;
+    _lifted.remove(cell);
+    placed++;
+    combo = now - lastPlace < 1.3 ? combo + 1 : 0;
+    lastPlace = now;
+    s.sfx.play('drop', volume: 0.6);
+    if (nextQ < l.queue.length) {
+      tray[cell] = nextQ++;
+      trayIn[cell] = now + 0.15;
+    }
+  }
+
+  void _returnToTray(int cell, Offset from, double fromPpm) {
+    final g = geo!, a = art!;
+    final key = lv!.queue[_lifted[cell]!];
+    flights.add(Flight(key, from, fromPpm, g.cell(a.cells[cell]), g.cellPpm(a.cells[cell], key), now, cell: cell));
+  }
+
+  int? _cellAt(Offset p) {
+    final g = geo!, a = art!;
+    var best = -1;
+    var bestD = double.infinity;
+    for (var i = 0; i < tray.length; i++) {
+      if (tray[i] == null) continue;
+      final c = g.cell(a.cells[i]) + Offset(0, -g.trayH * 0.12);
+      final d = (c - p).distance;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best >= 0 && bestD < g.trayW * 0.12 ? best : null;
+  }
+
+  void _down(PointerDownEvent e) {
+    if (over || lv == null || dragCell != null) return;
+    final c = _cellAt(e.localPosition);
+    if (c == null) return;
+    dragCell = c;
+    _lifted[c] = tray[c];
+    tray[c] = null;
+    dragPos = e.localPosition;
+    downPos = e.localPosition;
+    downTime = now;
+    moved = false;
+    s.sfx.play('pick', volume: 0.7);
+  }
+
+  void _move(PointerMoveEvent e) {
+    if (dragCell == null) return;
+    dragPos = e.localPosition;
+    if ((dragPos - downPos).distance > 12) moved = true;
+  }
+
+  void _up(PointerEvent e) {
+    final c = dragCell;
+    if (c == null) return;
+    dragCell = null;
+    final g = geo!, a = art!;
+    final key = lv!.queue[_lifted[c]!];
+    final ppm = g.cellPpm(a.cells[c], key) * 1.15;
+    final drawPos = dragPos + const Offset(0, -46);
+    if (!moved) {
+      // a tap: the food flies to its spot by itself
+      _place(c, g.cell(a.cells[c]), g.cellPpm(a.cells[c], key));
       return;
     }
-    s.sfx.play('pick');
-    setState(() => selected = (box, slot));
-  }
-
-  void _tapBox(int box) {
-    final sel = selected;
-    if (sel == null || over) return;
-    _tryMove(sel.$1, sel.$2, box);
-  }
-
-  // --- helpers ---
-
-  Future<bool> _pay(int coins, String what) async {
-    if (await s.state.spend(coins)) return true;
-    if (!mounted) return false;
-    if (s.ads.hasReward) {
-      final watch = await showPanel<bool>(context, (c) => Panel(
-        title: 'Free $what?',
-        onClose: () => Navigator.pop(c, false),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('You need more coins. Watch a short video to use it for free.', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Palette.navy)),
-            const SizedBox(height: 14),
-            ChunkyButton(
-              width: 240,
-              color: Palette.purple,
-              onTap: () => Navigator.pop(c, true),
-              child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_circle_fill, color: Colors.white), SizedBox(width: 8), OutlinedText('Watch video', size: 20)]),
-            ),
-          ],
-        ),
-      ));
-      if (watch != true) return false;
-      var got = false;
-      paused = true;
-      final shown = s.ads.showReward(() => got = true);
-      if (!shown) {
-        paused = false;
-        _toast('No video right now. Please try again soon.');
-        return false;
+    // dropped: which shelf area is under the food?
+    int? hit;
+    int? wrong;
+    var bestD = double.infinity;
+    for (final z in lv!.active) {
+      final r = zoneRects[z];
+      if (r == null || !r.inflate(14).contains(drawPos)) continue;
+      final d = (r.center - drawPos).distance;
+      if (lv!.needs(z, key)) {
+        if (d < bestD) {
+          bestD = d;
+          hit = z;
+        }
+      } else if (lv!.nextFree(z) != null) {
+        wrong = z;
       }
-      // wait until the video closes
-      for (var i = 0; i < 600 && !got; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        if (!s.ads.hasReward && i > 20 && !got) break;
-      }
-      paused = false;
-      return got;
     }
-    _toast('Not enough coins. Win levels to earn more!');
-    return false;
+    if (hit != null) {
+      _place(c, drawPos, ppm);
+    } else {
+      if (wrong != null) {
+        wrongAt[wrong] = now;
+        s.sfx.play('nope');
+        s.sfx.buzz(strong: true);
+      }
+      _returnToTray(c, drawPos, ppm);
+    }
   }
 
-  void _toast(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)));
-  }
-
-  Future<void> _undo() async {
-    if (history.isEmpty || over) return;
-    if (!await _pay(Coins.undo, 'undo')) return;
-    s.sfx.play('pick');
-    setState(() {
-      board = history.removeLast();
-      selected = null;
-    });
-  }
-
-  Future<void> _hint() async {
-    if (over) return;
-    final m = board.hint(rnd: rnd);
-    if (m == null) return;
-    if (!await _pay(Coins.hint, 'hint')) return;
-    s.sfx.play('combo', volume: 0.5);
-    setState(() {
-      hintFrom = (m.fromBox, m.fromSlot);
-      hintTo = m.toBox;
-    });
-  }
-
-  Future<void> _shuffle() async {
-    if (over) return;
-    if (!await _pay(Coins.shuffle, 'shuffle')) return;
-    s.sfx.play('pop');
-    setState(() {
-      history.add(board.copy());
-      board.shuffleFront(rnd);
-      selected = null;
-    });
-  }
-
-  Future<void> _addTime() async {
-    if (over) return;
-    if (!await _pay(Coins.time, 'time')) return;
+  void _magic() async {
+    if (over || lv == null) return;
+    if (!await s.state.spend(Coins.hint)) {
+      if (mounted) openShop(context, s);
+      return;
+    }
     s.sfx.play('coin');
-    setState(() {
-      timeLeft += Coins.extraSeconds;
-      total = max(total, timeLeft);
-    });
+    var n = 0;
+    for (var i = 0; i < tray.length && n < 3; i++) {
+      if (tray[i] == null) continue;
+      _place(i, geo!.cell(art!.cells[i]), geo!.cellPpm(art!.cells[i], lv!.queue[tray[i]!]));
+      n++;
+    }
   }
-
-  // --- end of level ---
 
   Future<void> _win() async {
     over = true;
-    won = true;
-    final f = restock != null ? 1.0 : timeLeft / total;
-    starCount = f > 0.5 ? 3 : (f > 0.25 ? 2 : 1);
-    earned = (restock != null ? Coins.restock : Coins.win) + coinsThisLevel + starCount * 5;
+    watch.stop();
+    starCount = lv!.stars(watch.elapsedMilliseconds / 1000);
+    earned = Coins.win + starCount * 10;
     await s.state.addCoins(earned);
     await s.state.finishLevel(widget.level, starCount);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
     s.sfx.play('win');
-    s.sfx.buzz(strong: true);
-    if (mounted) setState(() {});
-  }
-
-  void _lose(String why) {
-    if (over) return;
-    over = true;
-    won = false;
-    s.sfx.play('lose');
-    if (mounted) {
-      setState(() {});
-      Future<void>.delayed(const Duration(milliseconds: 400), () => _showLose(why));
-    }
-  }
-
-  Future<void> _showLose(String why) async {
-    if (!mounted) return;
-    final again = await showPanel<String>(context, (c) => Panel(
-      title: why,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Image.asset(why.startsWith('Time') ? 'assets/items/hourglass_done.png' : 'assets/items/ice.png', width: 80, height: 80),
-          const SizedBox(height: 10),
-          Text(why.startsWith('Time') ? 'Get ${Coins.extraSeconds} more seconds and keep going?' : 'Take back your last moves and keep going?', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Palette.navy)),
-          const SizedBox(height: 14),
-          ChunkyButton(
-            key: const ValueKey('continue'),
-            width: 250,
-            onTap: () => Navigator.pop(c, 'coins'),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [const OutlinedText('Continue', size: 20), const SizedBox(width: 8), Image.asset('assets/items/coin.png', width: 22), const OutlinedText(' ${Coins.time}', size: 18)]),
-          ),
-          if (s.ads.hasReward) ...[
-            const SizedBox(height: 8),
-            ChunkyButton(
-              width: 250,
-              color: Palette.purple,
-              onTap: () => Navigator.pop(c, 'video'),
-              child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_circle_fill, color: Colors.white), SizedBox(width: 8), OutlinedText('Continue free', size: 20)]),
-            ),
-          ],
-          const SizedBox(height: 8),
-          ChunkyButton(key: const ValueKey('retry'), width: 250, color: const Color(0xFF8FA6C4), onTap: () => Navigator.pop(c, 'retry'), child: const OutlinedText('Try again', size: 20)),
-        ],
-      ),
-    ));
-    if (!mounted) return;
-    var go = false;
-    if (again == 'coins') {
-      go = await s.state.spend(Coins.time);
-      if (!go) _toast('Not enough coins.');
-    } else if (again == 'video') {
-      final done = s.ads.showReward(() => go = true);
-      if (!done) _toast('No video right now. Please try again soon.');
-      for (var i = 0; i < 600 && done && !go; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        if (!s.ads.hasReward && i > 20 && !go) break;
-      }
-    }
-    if (go) {
-      setState(() {
-        over = false;
-        if (timeLeft <= 0) {
-          timeLeft = Coins.extraSeconds.toDouble();
-          total = max(total, timeLeft);
-        }
-        for (var i = 0; i < 3 && history.isNotEmpty && board.freeFront < 3; i++) {
-          board = history.removeLast();
-        }
-      });
-      return;
-    }
-    if (again == 'retry') {
-      setState(_start);
-    } else if (again == null || again == 'coins' || again == 'video') {
-      // closed, or the paid continue did not happen: show the panel again
-      if (over && !won) _showLose(why);
-    }
+    setState(() {});
   }
 
   void _next() {
@@ -374,442 +323,151 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
         earned *= 2;
       });
     });
-    if (!ok) _toast('No video right now. Please try again soon.');
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No video right now. Please try again soon.')));
+    }
   }
 
-  // --- building ---
+  // --- drawing ---
+
+  void _layout(Size size, double bottomPad) {
+    final a = art!;
+    final g = Geo(size, bottomPad, a.layout, a);
+    geo = g;
+    zoneRects.clear();
+    for (final z in lv!.active) {
+      final zs = a.layout.zones[z];
+      Rect? r;
+      for (final p in zs.slots) {
+        final sp = a.sprite(lv!.food[z], p.pitch);
+        final ds = sp.image.width * g.spotPpm(p, zs) / a.ppm;
+        final o = g.spot(p);
+        final rr = Rect.fromLTWH(o.dx - sp.ax * ds, o.dy - sp.ay * ds, ds, ds);
+        r = r == null ? rr : r.expandToInclude(rr);
+      }
+      if (r != null) zoneRects[z] = r;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = themeById(s.state.theme);
+    final mq = MediaQuery.of(context);
+    final showBanner = !s.state.noAds;
+    final bottomPad = mq.padding.bottom + (showBanner ? 54 : 0) + 8;
+    final ready = art != null && lv != null && art!.backs.containsKey(theme.id);
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF4E6), Color(0xFFFFE0C2)])),
-        child: SafeArea(
-          child: Stack(
-            children: [
-              Column(
-                children: [
-                  _top(),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-                      child: LayoutBuilder(builder: (c, box) => restock != null ? _restockView(box.biggest, theme) : _fridge(box.biggest, theme)),
-                    ),
-                  ),
-                  if (restock == null) _boosters(),
-                  if (!s.state.noAds) BannerSlot(ads: s.ads),
-                ],
-              ),
-              if (over && won) Positioned.fill(child: _winPanel()),
-            ],
-          ),
-        ),
+      backgroundColor: theme.wall,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (ready)
+            LayoutBuilder(builder: (c, box) {
+              _layout(box.biggest, bottomPad);
+              return Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: _down,
+                onPointerMove: _move,
+                onPointerUp: _up,
+                onPointerCancel: _up,
+                child: CustomPaint(
+                  size: box.biggest,
+                  painter: _FridgePainter(this, theme.id),
+                ),
+              );
+            })
+          else
+            const Center(child: CircularProgressIndicator(color: Colors.white)),
+          SafeArea(child: _hud()),
+          if (showBanner) Positioned(left: 0, right: 0, bottom: 0, child: SafeArea(top: false, child: BannerSlot(ads: s.ads))),
+          if (over && starCount > 0) Positioned.fill(child: _winPanel()),
+        ],
       ),
     );
   }
 
-  Widget _top() {
-    final f = (timeLeft / total).clamp(0.0, 1.0);
-    final low = timeLeft <= 10;
+  Widget _hud() {
+    final total = lv?.total ?? 1;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
       child: Column(
         children: [
           Row(
             children: [
               RoundIconButton(key: const ValueKey('home'), icon: Icons.home_rounded, onTap: () => Navigator.pop(context), color: const Color(0xFF6E86A6), size: 42),
               const Spacer(),
-              OutlinedText(restock != null ? 'Restock time!' : 'Level ${widget.level}', size: 26),
+              OutlinedText('Level ${widget.level}', size: 26),
               const Spacer(),
-              ListenableBuilder(listenable: s.state, builder: (_, _) => CoinPill(coins: s.state.coins)),
+              ListenableBuilder(listenable: s.state, builder: (_, _) => CoinPill(coins: s.state.coins, onTap: () => openShop(context, s))),
             ],
           ),
           const SizedBox(height: 6),
-          if (restock == null)
-            Row(
-              children: [
-                Image.asset('assets/items/hourglass_done.png', width: 30),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Container(
-                    height: 20,
-                    decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white, width: 2)),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: max(0.02, f),
-                        child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), gradient: LinearGradient(colors: low ? const [Color(0xFFFF7A7A), Color(0xFFFF3B3B)] : const [Color(0xFF6EE7A8), Color(0xFF2DBE6C)]))),
-                      ),
-                    ),
-                  ),
+          SizedBox(
+            width: 220,
+            child: Container(
+              height: 16,
+              decoration: BoxDecoration(color: const Color(0x55FFFFFF), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white, width: 2)),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: (placed / total).clamp(0.02, 1.0),
+                  child: Container(decoration: BoxDecoration(color: Palette.green, borderRadius: BorderRadius.circular(8))),
                 ),
-                const SizedBox(width: 8),
-                SizedBox(width: 52, child: OutlinedText(_clockText(timeLeft), size: 18, color: low ? const Color(0xFFFF6B6B) : Colors.white)),
-              ],
-            )
-          else
-            const OutlinedText('Put each food in its place', size: 17),
+              ),
+            ),
+          ),
+          const Spacer(),
+          if (geo != null && !over)
+            Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).size.height - geo!.trayRect.top - MediaQuery.of(context).padding.bottom + 6),
+              child: Row(
+                children: [
+                  if (widget.level <= 2)
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(color: const Color(0xCC10233F), borderRadius: BorderRadius.circular(14)),
+                        child: const Text('Drag each food to its faded spot, or tap it', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                      ),
+                    )
+                  else
+                    const Spacer(),
+                  const SizedBox(width: 8),
+                  _magicButton(),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 
-  String _clockText(double t) {
-    final s = t.ceil();
-    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-  }
-
-  /// Positions of the boxes inside the fridge.
-  List<Rect> _boxRects(Size area, int n) {
-    final cols = n <= 4 ? 2 : (n <= 8 ? 2 : 3);
-    final rows = (n / cols).ceil();
-    const pad = 16.0, gap = 10.0;
-    final innerW = area.width - pad * 2;
-    final innerH = area.height - pad * 2 - 10;
-    final cw = (innerW - gap * (cols - 1)) / cols;
-    final ch = min(cw * 0.95, (innerH - gap * (rows - 1)) / rows);
-    final usedH = ch * rows + gap * (rows - 1);
-    final top = pad + (innerH - usedH) / 2 + 6;
-    return [
-      for (var i = 0; i < n; i++)
-        Rect.fromLTWH(pad + (i % cols) * (cw + gap), top + (i ~/ cols) * (ch + gap), cw, ch),
-    ];
-  }
-
-  Widget _fridgeBody(Size area, FridgeTheme theme, List<Rect> shelves, {required List<Widget> children}) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: Container(
-            decoration: BoxDecoration(
-              color: theme.body,
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: theme.edge, width: 4),
-              boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 18, offset: Offset(0, 8))],
-            ),
-          ),
-        ),
-        Positioned.fill(
-          left: 8,
-          right: 8,
-          top: 8,
-          bottom: 8,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, theme.inside]),
-              border: Border.all(color: theme.edge.withValues(alpha: 0.5), width: 2),
-            ),
-          ),
-        ),
-        // soft light at the top
-        Positioned(
-          top: 14,
-          left: area.width * 0.3,
-          right: area.width * 0.3,
-          child: Container(height: 6, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4), boxShadow: const [BoxShadow(color: Color(0xCCFFFFFF), blurRadius: 14, spreadRadius: 4)])),
-        ),
-        // glass shelves under each row
-        for (final r in shelves)
-          Positioned(
-            left: 12,
-            right: 12,
-            top: r.bottom - 2,
-            child: Container(height: 7, decoration: BoxDecoration(color: const Color(0x88BFE3F5), borderRadius: BorderRadius.circular(3), border: Border.all(color: const Color(0xAAFFFFFF)))),
-          ),
-        ...children,
-      ],
-    );
-  }
-
-  Widget _fridge(Size area, FridgeTheme theme) {
-    final rects = _boxRects(area, board.boxes.length);
-    final shelfRows = <double, Rect>{};
-    for (final r in rects) {
-      shelfRows[r.bottom] = r;
-    }
-    return _fridgeBody(area, theme, shelfRows.values.toList(), children: [
-      for (var i = 0; i < board.boxes.length; i++) Positioned.fromRect(rect: rects[i], child: _box(i, rects[i].size)),
-      for (final p in pops) Positioned.fromRect(rect: rects[p.box], child: IgnorePointer(child: _popView(p, rects[p.box].size))),
-    ]);
-  }
-
-  Widget _box(int bi, Size sz) {
-    final b = board.boxes[bi];
-    final item = min(sz.width / 3.3, sz.height * 0.52);
-    final hinted = hintTo == bi;
-    return DragTarget<(int, int)>(
-      onWillAcceptWithDetails: (d) => d.data.$1 != bi && b.freeFront > 0,
-      onAcceptWithDetails: (d) => _tryMove(d.data.$1, d.data.$2, bi),
-      builder: (context, cand, _) {
-        final hot = cand.isNotEmpty;
-        return GestureDetector(
-          key: ValueKey('box_$bi'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _tapBox(bi),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              color: hot ? const Color(0x553FD38A) : const Color(0x26FFFFFF),
-              border: Border.all(color: hot || hinted ? Palette.green : const Color(0x99A9C9DE), width: hot || hinted ? 3 : 2),
-            ),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // the next row, peeking from behind
-                if (b.rows.length > 1)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: sz.height * 0.05,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        for (final x in b.rows[1])
-                          SizedBox(
-                            width: item * 0.72,
-                            height: item * 0.72,
-                            child: x == null ? null : Opacity(opacity: 0.45, child: ColorFiltered(colorFilter: const ColorFilter.mode(Color(0x55546A80), BlendMode.srcATop), child: Image.asset(foodImage(x)))),
-                          ),
-                      ],
-                    ),
-                  ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: sz.height * 0.08,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [for (var si = 0; si < 3; si++) _slot(bi, si, b.front[si], item)],
-                  ),
-                ),
-                if (b.behind > 0)
-                  Positioned(
-                    right: 4,
-                    top: 3,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(color: const Color(0xCC1C3557), borderRadius: BorderRadius.circular(8)),
-                      child: Text('+${b.behind}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _slot(int bi, int si, String? food, double size) {
-    if (food == null) {
-      return SizedBox(
-        width: size,
-        height: size,
-        child: Center(child: Container(width: size * 0.5, height: 6, decoration: BoxDecoration(color: const Color(0x22000000), borderRadius: BorderRadius.circular(4)))),
-      );
-    }
-    final sel = selected == (bi, si);
-    final hint = hintFrom == (bi, si);
-    final img = Image.asset(foodImage(food), width: size, height: size);
-    return Draggable<(int, int)>(
-      data: (bi, si),
-      onDragStarted: () => s.sfx.play('pick'),
-      feedback: Transform.scale(scale: 1.25, child: SizedBox(width: size, height: size, child: img)),
-      childWhenDragging: SizedBox(width: size, height: size, child: Opacity(opacity: 0.25, child: img)),
-      child: GestureDetector(
-        key: ValueKey('item_${bi}_$si'),
-        onTap: () => _tapItem(bi, si),
-        child: AnimatedScale(
-          scale: sel ? 1.18 : (hint ? 1.0 + 0.1 * sin(clock * 10).abs() : 1.0),
-          duration: const Duration(milliseconds: 120),
-          child: Container(
-            decoration: sel || hint ? BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: (hint ? Palette.green : Palette.gold).withValues(alpha: 0.7), blurRadius: 14, spreadRadius: 2)]) : null,
-            child: img,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _popView(_Pop p, Size sz) {
-    final t = (p.age / 0.9).clamp(0.0, 1.0);
-    final item = min(sz.width / 3.3, sz.height * 0.52);
-    final scale = 1 + 0.5 * Curves.easeOut.transform(min(1, t * 2));
-    final fade = 1 - Curves.easeIn.transform(t);
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: sz.height * 0.08,
-          child: Opacity(
-            opacity: fade,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [for (var i = 0; i < 3; i++) Transform.translate(offset: Offset(0, -t * 30), child: Transform.scale(scale: scale, child: Image.asset(foodImage(p.food), width: item, height: item)))],
-            ),
-          ),
-        ),
-        // sparkles
-        for (var k = 0; k < 8; k++)
-          Positioned(
-            left: sz.width / 2 + cos(k * pi / 4) * sz.width * 0.45 * t - 9,
-            top: sz.height / 2 + sin(k * pi / 4) * sz.height * 0.6 * t - 9,
-            child: Opacity(opacity: fade, child: Image.asset('assets/items/glowing_star.png', width: 18, height: 18)),
-          ),
-        if (p.combo >= 2)
-          Positioned.fill(child: Center(child: Opacity(opacity: fade, child: Transform.translate(offset: Offset(0, -sz.height * 0.6 - t * 30), child: OutlinedText('Combo x${p.combo}!', size: 22, color: Palette.gold))))),
-      ],
-    );
-  }
-
-  Widget _boosters() {
-    Widget b(String key, String img, String label, int price, VoidCallback onTap) => GestureDetector(
-      key: ValueKey(key),
-      onTap: onTap,
-      child: Column(
+  Widget _magicButton() => GestureDetector(
+    key: const ValueKey('magic'),
+    onTap: _magic,
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+      decoration: BoxDecoration(color: Palette.purple, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white, width: 2.5)),
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 58,
-            height: 58,
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Color(0xFFDDEEFF)]),
-              border: Border.all(color: Palette.blue, width: 3),
-              boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 3))],
-            ),
-            child: Image.asset(img),
-          ),
-          const SizedBox(height: 2),
-          Row(mainAxisSize: MainAxisSize.min, children: [Image.asset('assets/items/coin.png', width: 15), Text(' $price', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Palette.navy))]),
-          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF5B6B80))),
+          const Icon(Icons.auto_awesome, color: Colors.white, size: 22),
+          const SizedBox(width: 4),
+          const OutlinedText('x3', size: 16),
+          const SizedBox(width: 6),
+          Image.asset('assets/items/coin.png', width: 18),
+          const SizedBox(width: 2),
+          const OutlinedText('${Coins.hint}', size: 14, color: Palette.gold),
         ],
       ),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          b('undo', 'assets/items/gear.png', 'Undo', Coins.undo, _undo),
-          b('hint', 'assets/items/light_bulb.png', 'Hint', Coins.hint, _hint),
-          b('shuffle', 'assets/items/basket.png', 'Shuffle', Coins.shuffle, _shuffle),
-          b('time', 'assets/items/hourglass_done.png', '+${Coins.extraSeconds}s', Coins.time, _addTime),
-        ],
-      ),
-    );
-  }
-
-  // --- restock levels ---
-
-  Widget _restockView(Size area, FridgeTheme theme) {
-    final rs = restock!;
-    final rows = rs.shelves.length;
-    final basketH = min(120.0, area.height * 0.2);
-    final fridgeArea = Size(area.width, area.height - basketH - 10);
-    const pad = 22.0;
-    final rowH = (fridgeArea.height - pad * 2) / rows;
-    final cols = rs.shelves.first.length;
-    final cw = (fridgeArea.width - pad * 2) / cols;
-    final item = min(cw * 0.78, rowH * 0.72);
-    final shelfRects = [for (var r = 0; r < rows; r++) Rect.fromLTWH(pad, pad + r * rowH, fridgeArea.width - pad * 2, rowH)];
-    final next = rs.queue.take(3).toList();
-    return Column(
-      children: [
-        SizedBox(
-          width: fridgeArea.width,
-          height: fridgeArea.height,
-          child: _fridgeBody(fridgeArea, theme, shelfRects, children: [
-            for (var r = 0; r < rows; r++)
-              for (var c = 0; c < cols; c++)
-                Positioned(
-                  left: pad + c * cw + (cw - item) / 2,
-                  top: pad + r * rowH + rowH - item - 6,
-                  width: item,
-                  height: item,
-                  child: DragTarget<String>(
-                    onWillAcceptWithDetails: (d) => !rs.filled[r][c],
-                    onAcceptWithDetails: (d) => _place(d.data, r, c),
-                    builder: (_, cand, _) => rs.filled[r][c]
-                        ? TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 1.35, end: 1),
-                            duration: const Duration(milliseconds: 260),
-                            curve: Curves.easeOutBack,
-                            builder: (_, v, child) => Transform.scale(scale: v, child: child),
-                            child: Image.asset(foodImage(rs.shelves[r][c])),
-                          )
-                        : Opacity(
-                            opacity: cand.isNotEmpty ? 0.55 : 0.22,
-                            child: ColorFiltered(colorFilter: const ColorFilter.mode(Color(0xFF6E86A6), BlendMode.srcIn), child: Image.asset(foodImage(rs.shelves[r][c]))),
-                          ),
-                  ),
-                ),
-          ]),
-        ),
-        const SizedBox(height: 10),
-        Container(
-          height: basketH,
-          decoration: BoxDecoration(
-            color: const Color(0xFFE9C79A),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFB98A52), width: 4),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              for (final f in next)
-                Draggable<String>(
-                  data: f,
-                  onDragStarted: () => s.sfx.play('pick'),
-                  feedback: SizedBox(width: item * 1.15, height: item * 1.15, child: Image.asset(foodImage(f))),
-                  childWhenDragging: SizedBox(width: basketH * 0.7, height: basketH * 0.7),
-                  child: GestureDetector(onTap: () => _autoPlace(f), child: Image.asset(foodImage(f), width: basketH * 0.7, height: basketH * 0.7)),
-                ),
-              if (next.isEmpty) const OutlinedText('All done!', size: 24),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _place(String food, int r, int c) {
-    final rs = restock!;
-    if (rs.place(food, r, c)) {
-      s.sfx.play('place');
-      s.sfx.buzz();
-      coinsThisLevel += 1;
-      if (rs.done) _win();
-    } else {
-      s.sfx.play('nope');
-    }
-    setState(() {});
-  }
-
-  /// Tapping a food in the basket puts it in its first free place.
-  void _autoPlace(String food) {
-    final rs = restock!;
-    for (var r = 0; r < rs.shelves.length; r++) {
-      for (var c = 0; c < rs.shelves[r].length; c++) {
-        if (!rs.filled[r][c] && rs.shelves[r][c] == food) {
-          _place(food, r, c);
-          return;
-        }
-      }
-    }
-  }
+    ),
+  );
 
   Widget _winPanel() {
     return Container(
       color: const Color(0x88102340),
       child: Panel(
-        title: restock != null ? 'Restocked!' : 'Fridge sorted!',
+        title: 'Fridge full!',
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -851,8 +509,136 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   }
 }
 
+class _FridgePainter extends CustomPainter {
+  _FridgePainter(this.g, this.theme);
+  final _GameScreenState g;
+  final String theme;
+
+  void _food(Canvas c, SpriteInfo sp, Offset base, double ppm, {double opacity = 1, double bump = 1}) {
+    final a = g.art!;
+    final ds = sp.image.width * ppm / a.ppm * bump;
+    final dst = Rect.fromLTWH(base.dx - sp.ax * ds, base.dy - sp.ay * ds - (bump - 1) * ds * 0.0, ds, ds);
+    final p = Paint()
+      ..filterQuality = FilterQuality.medium
+      ..isAntiAlias = true;
+    if (opacity < 1) p.color = Color.fromRGBO(255, 255, 255, opacity);
+    c.drawImageRect(sp.image, Rect.fromLTWH(0, 0, sp.image.width.toDouble(), sp.image.height.toDouble()), dst, p);
+  }
+
+  @override
+  void paint(Canvas c, Size size) {
+    final a = g.art!, l = g.lv!, geo = g.geo!, now = g.now;
+    final back = a.backs[theme]!, front = a.fronts[theme]!;
+    final picRect = Rect.fromLTWH(geo.ox, geo.oy, geo.picW, geo.picH);
+    final hq = Paint()..filterQuality = FilterQuality.medium;
+    c.drawImageRect(back, Rect.fromLTWH(0, 0, back.width.toDouble(), back.height.toDouble()), picRect, hq);
+
+    // foods and faded spots, far ones first
+    final dragKey = g.dragCell != null ? l.queue[g._lifted[g.dragCell!]!] : null;
+    final pulse = 0.5 + 0.5 * sin(now * 6);
+    final items = <(double, void Function())>[];
+    for (var z = 0; z < a.layout.zones.length; z++) {
+      final zs = a.layout.zones[z];
+      final key = l.food[z];
+      final wrong = g.wrongAt[z];
+      for (var i = 0; i < zs.slots.length; i++) {
+        final p = zs.slots[i];
+        final o = geo.spot(p);
+        if (o.dx < -60 || o.dx > size.width + 60) continue;
+        final ppm = geo.spotPpm(p, zs);
+        final sp = a.sprite(key, p.pitch);
+        if (g.pending.contains((z, i))) continue;
+        if (l.filled[z][i]) {
+          final t = g.landed[(z, i)];
+          var bump = 1.0;
+          if (t != null && now - t < 0.35) bump = 1 + 0.12 * sin((now - t) / 0.35 * pi) ;
+          items.add((p.d, () => _food(c, sp, o, ppm, bump: bump)));
+        } else {
+          var op = 0.32;
+          if (dragKey == key) op = 0.4 + 0.35 * pulse;
+          if (wrong != null && now - wrong < 0.4) op = 0.15;
+          items.add((p.d, () => _food(c, sp, o, ppm, opacity: op)));
+        }
+      }
+    }
+    items.sort((x, y) => y.$1.compareTo(x.$1));
+    for (final it in items) {
+      it.$2();
+    }
+    c.drawImageRect(front, Rect.fromLTWH(0, 0, front.width.toDouble(), front.height.toDouble()), picRect, hq);
+
+    // a shine ring when a shelf area is full
+    for (final e in g.zoneDoneAt.entries) {
+      final t = now - e.value;
+      if (t > 0.8) continue;
+      final r = g.zoneRects[e.key];
+      if (r == null) continue;
+      final k = t / 0.8;
+      final rr = RRect.fromRectAndRadius(r.inflate(6 + 16 * k), const Radius.circular(18));
+      c.drawRRect(rr, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5 * (1 - k)
+        ..color = Color.fromRGBO(255, 255, 255, 1 - k));
+      final rnd = Random(e.key);
+      for (var i = 0; i < 10; i++) {
+        final ang = rnd.nextDouble() * pi * 2;
+        final dist = 20 + 70 * k * (0.6 + rnd.nextDouble());
+        final pt = r.center + Offset(cos(ang), sin(ang)) * dist;
+        _star(c, pt, 7 * (1 - k) + 2, const [Color(0xFFFFE066), Color(0xFFFFFFFF), Color(0xFF7CE0A8)][i % 3].withValues(alpha: 1 - k));
+      }
+    }
+
+    // the tray and what is on it
+    final tr = geo.trayRect;
+    c.drawImageRect(a.tray, Rect.fromLTWH(0, 0, a.tray.width.toDouble(), a.tray.height.toDouble()), tr, hq);
+    final order = List.generate(g.tray.length, (i) => i)..sort((x, y) => a.cells[x].y.compareTo(a.cells[y].y));
+    for (final i in order) {
+      final qi = g.tray[i];
+      if (qi == null) continue;
+      final key = l.queue[qi];
+      final cell = a.cells[i];
+      final tin = g.trayIn[i] ?? -9;
+      var k = ((now - tin) / 0.25).clamp(0.0, 1.0);
+      if (now < tin) k = 0;
+      if (k <= 0) continue;
+      final bump = k < 1 ? 0.6 + 0.4 * Curves.easeOutBack.transform(k) : 1.0;
+      _food(c, a.traySprite(key), geo.cell(cell), geo.cellPpm(cell, key), bump: bump);
+    }
+
+    // flying foods
+    for (final f in g.flights) {
+      final k = Curves.easeInOutCubic.transform(((now - f.start) / Flight.dur).clamp(0.0, 1.0));
+      final pos = Offset.lerp(f.from, f.to, k)! + Offset(0, -sin(k * pi) * 60);
+      final ppm = f.fromPpm + (f.toPpm - f.fromPpm) * k;
+      final sp = f.cell != null ? a.traySprite(f.key) : (k < 0.5 ? a.traySprite(f.key) : a.sprite(f.key, f.pitch));
+      _food(c, sp, pos, ppm);
+    }
+
+    // the food under the finger
+    if (g.dragCell != null) {
+      final key = dragKey!;
+      final cell = a.cells[g.dragCell!];
+      _food(c, a.traySprite(key), g.dragPos + const Offset(0, -46), geo.cellPpm(cell, key) * 1.15);
+    }
+  }
+
+  void _star(Canvas c, Offset o, double r, Color col) {
+    final path = ui.Path();
+    for (var i = 0; i < 10; i++) {
+      final rr = i.isEven ? r : r * 0.45;
+      final ang = -pi / 2 + i * pi / 5;
+      final pt = o + Offset(cos(ang), sin(ang)) * rr;
+      i == 0 ? path.moveTo(pt.dx, pt.dy) : path.lineTo(pt.dx, pt.dy);
+    }
+    path.close();
+    c.drawPath(path, Paint()..color = col);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FridgePainter old) => true;
+}
+
 /// Opens the shop from anywhere.
 void openShop(BuildContext context, Services s, {bool themes = false}) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShopScreen(services: s, startOnThemes: themes)));
 }
-
