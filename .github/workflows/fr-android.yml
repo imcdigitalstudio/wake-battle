@@ -32,11 +32,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="fridge-restock-${{ github.run_number }}"
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk FridgeRestock.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "FridgeRestock-${{ github.run_number }}.apk"
           cp build/app/outputs/bundle/release/app-release.aab FridgeRestock-unsigned.aab
-          gh release create "$TAG" FridgeRestock.apk FridgeRestock-unsigned.aab --target "${{ github.sha }}" \
+          gh release create "$TAG" "FridgeRestock-${{ github.run_number }}.apk" FridgeRestock-unsigned.aab --target "${{ github.sha }}" \
             --title "Fridge Restock test build ${{ github.run_number }}" \
-            --notes "Fridge Restock test build. Open this on your Android phone and tap FridgeRestock.apk to install." \
+            --notes "Fridge Restock test build. Open this on your Android phone and tap the FridgeRestock apk to install." \
             --prerelease --latest=false
 
   emulator:
