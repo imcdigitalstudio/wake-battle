@@ -1,0 +1,50 @@
+name: LabelLight - test on iPhone
+
+on:
+  push:
+    branches: [labellight]
+    paths-ignore: ['store/**', 'reels/**', 'tool/reels/**', '*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test
+      - name: Build the iPhone app (not signed)
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+      - name: Size
+        run: du -sh build/ios/iphoneos/Runner.app
+      - name: Start an iPhone simulator
+        run: |
+          xcrun simctl list devices available > devices.txt
+          UDID=$(grep -E "iPhone 1[6-7] Pro \(" devices.txt | tail -1 | grep -oE "[0-9A-F-]{36}")
+          [ -z "$UDID" ] && UDID=$(grep -E "iPhone 1[5-7]" devices.txt | tail -1 | grep -oE "[0-9A-F-]{36}")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+      - name: Go through every screen on the iPhone
+        run: |
+          mkdir -p phone-test
+          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart \
+            --dart-define=DEMO=true -d "$UDID" 2>&1 | tee phone-test/ios_test_log.txt
+          echo "===== RESULT ====="
+          grep -E "All tests passed|Some tests failed|EXCEPTION|OCR|OFF |SCREENS DONE|SHOT FAILED" phone-test/ios_test_log.txt | head -40
+      - name: Save results to the labellight-ios-test branch
+        if: always()
+        run: |
+          cd phone-test
+          git init -q -b labellight-ios-test
+          git config user.name "test-bot"
+          git config user.email "test-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "iPhone test results for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" labellight-ios-test
