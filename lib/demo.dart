@@ -1,0 +1,106 @@
+import 'ai.dart';
+import 'foods.dart';
+import 'models.dart';
+
+/// Sample data for store pictures, Reels and the App Review team.
+/// Used only in builds made with --dart-define=DEMO=true.
+class Demo {
+  static FoodItem _f(String name, double g, double k, double p, double c, double f, String portion) =>
+      FoodItem(name: name, grams: g, kcal: k, protein: p, carbs: c, fat: f, portion: portion);
+
+  static MealEstimate bowl() => MealEstimate(
+    title: 'Chicken rice bowl',
+    confidence: 'high',
+    note: 'Looks like about 1 cup of rice. Tap a food to change the amount.',
+    items: [
+      _f('Grilled chicken', 140, 231, 43, 0, 5, '1 piece'),
+      _f('White rice', 160, 208, 4.3, 45, 0.5, '1 cup'),
+      _f('Avocado', 50, 80, 1, 4.3, 7.4, '1/4 avocado'),
+      _f('Corn', 40, 38, 1.4, 8.4, 0.6, '1/4 cup'),
+      _f('Black beans', 50, 66, 4.5, 12, 0.3, '1/4 cup'),
+      _f('Salsa', 30, 11, 0.5, 2, 0.1, '2 tbsp'),
+    ],
+  );
+
+  static MealEstimate photoEstimate(String hint) {
+    final h = hint.toLowerCase();
+    if (h.contains('pizza')) {
+      return MealEstimate(title: 'Pepperoni pizza', confidence: 'high', items: [Foods.search('pizza pepperoni').first.item(portions: 2)]);
+    }
+    if (h.contains('breakfast') || h.contains('egg')) return breakfast();
+    return bowl();
+  }
+
+  static MealEstimate breakfast() => MealEstimate(
+    title: 'Eggs and toast',
+    confidence: 'high',
+    items: [
+      Foods.search('egg fried').first.item(portions: 2),
+      Foods.search('toast whole wheat').first.item(portions: 2),
+      Foods.search('avocado').first.item(portions: 0.5),
+      _f('Coffee with milk', 240, 30, 1.6, 2.4, 1.6, '1 cup'),
+    ],
+  );
+
+  static MealEstimate textEstimate(String text) {
+    final t = text.toLowerCase();
+    if (t.contains('burger')) {
+      return MealEstimate(
+        title: 'Burger and fries',
+        items: [Foods.search('cheeseburger').first.item(), Foods.search('french fries').first.item()],
+      );
+    }
+    return MealEstimate(
+      title: 'Greek yogurt and berries',
+      confidence: 'high',
+      items: [
+        Foods.search('greek yogurt nonfat').first.item(),
+        Foods.search('blueberries').first.item(portions: 0.5),
+        Foods.search('honey').first.item(),
+        Foods.search('granola').first.item(portions: 0.5),
+      ],
+    );
+  }
+
+  static MealEstimate fixEstimate(Meal meal, String correction) {
+    final items = [...meal.items];
+    if (items.isNotEmpty) items[0] = items[0].scaled(0.5);
+    return MealEstimate(title: meal.title, items: items, confidence: 'high', note: 'Changed: $correction');
+  }
+
+  /// A believable day for the home screen picture.
+  static List<Meal> today(DateTime day) {
+    DateTime at(int h, int m) => DateTime(day.year, day.month, day.day, h, m);
+    final b = breakfast();
+    final l = bowl();
+    final s = textEstimate('yogurt');
+    return [
+      Meal(id: 'd1', at: at(8, 10), title: b.title, items: b.items, source: MealSource.photo),
+      Meal(id: 'd2', at: at(12, 45), title: l.title, items: l.items, source: MealSource.photo),
+      Meal(id: 'd3', at: at(16, 5), title: s.title, items: s.items, source: MealSource.text),
+    ];
+  }
+
+  /// Weight entries for the progress chart: about 5 kg down over 8 weeks.
+  static List<WeightEntry> weights(DateTime now) {
+    const lb = [198.4, 197.6, 196.9, 196.2, 195.8, 194.6, 194.1, 193.0, 192.6, 191.8, 191.1, 190.6, 189.9, 189.4, 188.6, 188.2];
+    final out = <WeightEntry>[];
+    for (var i = 0; i < lb.length; i++) {
+      final d = now.subtract(Duration(days: (lb.length - 1 - i) * 4));
+      out.add(WeightEntry(DateTime(d.year, d.month, d.day), lb[i] / Units.lbPerKg));
+    }
+    return out;
+  }
+
+  static Profile profile() => Profile(
+    sex: Sex.female,
+    age: 32,
+    heightCm: 168,
+    weightKg: 188.2 / Units.lbPerKg,
+    goalWeightKg: 165 / Units.lbPerKg,
+    activity: Activity.light,
+    goal: Goal.lose,
+    kgPerWeek: 0.5,
+    imperial: true,
+  );
+}
