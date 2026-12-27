@@ -271,7 +271,7 @@ class _Bars extends StatelessWidget {
     final top = math.max(goal * 1.25, kcals.fold<double>(0, math.max));
     return LayoutBuilder(
       builder: (context, c) {
-        final h = c.maxHeight - 22;
+        final h = c.maxHeight - 30;
         return Stack(
           children: [
             Positioned(

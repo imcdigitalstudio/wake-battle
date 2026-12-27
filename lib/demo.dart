@@ -47,9 +47,32 @@ class Demo {
     if (t.contains('burger')) {
       return MealEstimate(
         title: 'Burger and fries',
-        items: [Foods.search('cheeseburger').first.item(), Foods.search('french fries').first.item()],
+        confidence: 'high',
+        items: [Foods.search('cheeseburger').first.item(), Foods.search('french fries').first.item(), Foods.search('soda cola').first.item()],
       );
     }
+    if (t.contains('pizza')) {
+      return MealEstimate(title: 'Pepperoni pizza', confidence: 'high', items: [Foods.search('pizza pepperoni').first.item(portions: 3)]);
+    }
+    if (t.contains('latte') || t.contains('muffin')) {
+      return MealEstimate(
+        title: 'Latte and a muffin',
+        confidence: 'high',
+        items: [Foods.search('latte').first.item(portions: 1.33), Foods.search('muffin blueberry').first.item()],
+      );
+    }
+    if (t.contains('burrito')) {
+      return MealEstimate(title: 'Chicken burrito', confidence: 'high', items: [Foods.search('chicken burrito').first.item(), _f('Guacamole', 60, 96, 1.2, 5, 8.8, '1/4 cup')]);
+    }
+    if (t.contains('salad')) {
+      return MealEstimate(
+        title: 'Caesar salad with chicken',
+        confidence: 'medium',
+        note: 'Most of the calories are in the dressing.',
+        items: [Foods.search('caesar salad').first.item(), Foods.search('chicken breast').first.item()],
+      );
+    }
+    if (t.contains('egg') || t.contains('toast')) return breakfast();
     return MealEstimate(
       title: 'Greek yogurt and berries',
       confidence: 'high',
@@ -64,7 +87,11 @@ class Demo {
 
   static MealEstimate fixEstimate(Meal meal, String correction) {
     final items = [...meal.items];
-    if (items.isNotEmpty) items[0] = items[0].scaled(0.5);
+    // The demo fix halves the food the user names, or the first food.
+    final c = correction.toLowerCase();
+    var i = items.indexWhere((x) => c.contains(x.name.toLowerCase().split(' ').last));
+    if (i < 0) i = 0;
+    if (items.isNotEmpty) items[i] = items[i].scaled(0.5);
     return MealEstimate(title: meal.title, items: items, confidence: 'high', note: 'Changed: $correction');
   }
 
