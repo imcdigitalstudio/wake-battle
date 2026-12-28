@@ -1,0 +1,7 @@
+Spoonly is a calorie counter. Take a photo of a meal and Apple's on-device Vision framework names the food; Spoonly shows calories, protein, carbs and fat for a normal serving from its built-in food list. The user can change every amount.
+- No sign-in is needed. Answer the first questions, then tap "Not now" on the subscription screen to use the free version.
+- To test the photo: tap + > Snap food and take a photo of a meal, for example a pizza or a banana (a picture of food on a screen also works). It works offline.
+- Other ways to log: + > Describe it (type "2 eggs and toast"), + > Barcode (any packaged food, for example 3017620422003), + > Search.
+- Free users get 3 photo scans a day and 3 recipes; the other recipes and "Save for later" open the subscription screen.
+- Free users get 3 AI scans a day. After that the subscription screen shows. Subscriptions: spoonly_yearly and spoonly_monthly, each with a 3-day free trial. "Restore purchases" is in Settings.
+- Nothing is uploaded: photos and typed meals are counted on the device. Only barcode numbers are sent to Open Food Facts.

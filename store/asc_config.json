@@ -1,0 +1,49 @@
+{
+  "bundle": "com.imcdigitalstudio.spoonly",
+  "name": "Spoonly: AI Calorie Counter",
+  "subtitle": "Snap food, count calories",
+  "privacy_url": "https://github.com/imcdigitalstudio/wake-battle/blob/spoonly/store/privacy.md",
+  "support_url": "https://github.com/imcdigitalstudio/wake-battle/blob/spoonly/store/support.md",
+  "category": "HEALTH_AND_FITNESS",
+  "category2": "FOOD_AND_DRINK",
+  "copyright": "2026 IMC DIGITAL STUDIO",
+  "keywords": "calorie,tracker,food,photo,scanner,macro,protein,diet,weight,loss,nutrition,counter,meal,log,keto,fit",
+  "promo": "Take a photo of your meal. Spoonly counts the calories, protein, carbs and fat in seconds, right on your iPhone. Fix any meal with one sentence.",
+  "description_file": "description.txt",
+  "review": {
+    "copy_contact_from": "com.imcdigitalstudio.launchaway",
+    "notes_file": "review_notes.txt"
+  },
+  "screenshots": {
+    "APP_IPHONE_67": "screenshots/69"
+  },
+  "age": {
+    "healthOrWellnessTopics": true
+  },
+  "subscriptions": {
+    "group": "Spoonly Pro",
+    "group_display": "Spoonly Pro",
+    "review_screenshot": "screenshots/subscription_review.png",
+    "review_note": "Opens from the Pro button in Settings, after 3 free photo scans in a day, from a locked recipe, or from Save for later. Restore purchases is in Settings.",
+    "items": [
+      {
+        "id": "spoonly_yearly",
+        "ref": "Pro Yearly",
+        "name": "Spoonly Pro Yearly",
+        "desc": "Unlimited photo scans and all recipes.",
+        "period": "ONE_YEAR",
+        "price": "29.99",
+        "trial": "THREE_DAYS"
+      },
+      {
+        "id": "spoonly_monthly",
+        "ref": "Pro Monthly",
+        "name": "Spoonly Pro Monthly",
+        "desc": "Unlimited photo scans and all recipes.",
+        "period": "ONE_MONTH",
+        "price": "4.99",
+        "trial": "THREE_DAYS"
+      }
+    ]
+  }
+}

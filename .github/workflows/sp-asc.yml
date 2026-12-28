@@ -1,0 +1,35 @@
+name: Spoonly - Fill the App Store page
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Steps (bundle, or info age version review shots price avail subs status)
+        default: bundle
+
+permissions:
+  contents: read
+
+jobs:
+  asc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      STEPS: ${{ inputs.steps }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the steps
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$RUNNER_TEMP/AuthKey.p8"
+          python3 -m pip install --quiet pyjwt cryptography
+          if [ "$STEPS" = "bundle" ]; then
+            python3 tool/asc_bundle.py "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$RUNNER_TEMP/AuthKey.p8" com.imcdigitalstudio.spoonly "Spoonly"
+          else
+            python3 tool/asc_store.py "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$RUNNER_TEMP/AuthKey.p8" store/asc_config.json $STEPS
+          fi
+      - name: Clean up the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
