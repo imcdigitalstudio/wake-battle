@@ -15,26 +15,18 @@ labels = [r[1] for r in rows[1:]]
 print('labels', len(labels), labels[:5])
 open('build/food_labels.txt', 'w').write('\n'.join(labels))
 
-loaded = hub.load('https://tfhub.dev/google/aiy/vision/classifier/food_V1/1')
-sig = loaded.signatures['default']
-print('inputs', sig.structured_input_signature)
-print('outputs', sig.structured_outputs)
-in_name = list(sig.structured_input_signature[1].keys())[0]
-
-
-@tf.function(input_signature=[tf.TensorSpec((1, 224, 224, 3), tf.float32)])
-def run(image):
-    return tf.identity(sig(**{in_name: image})['default'], name='probs')
-
-
-x = np.random.rand(1, 224, 224, 3).astype('float32')
-print('output', run(x).shape)
-model = [run.get_concrete_function()]
+layer = hub.KerasLayer('https://tfhub.dev/google/aiy/vision/classifier/food_V1/1', signature='default',
+                       signature_outputs_as_dict=True)
+inp = tf.keras.Input((192, 192, 3), batch_size=1, dtype=tf.float32)
+out = layer(inp)['default']
+model = tf.keras.Model(inp, out)
+x = np.random.rand(1, 192, 192, 3).astype('float32')
+print('output', model(x).shape)
 
 ml = ct.convert(
     model,
     convert_to='neuralnetwork',
-    inputs=[ct.ImageType(name='image', shape=(1, 224, 224, 3), scale=1 / 255.0)],
+    inputs=[ct.ImageType(name='image', shape=(1, 192, 192, 3), scale=1 / 255.0)],
     classifier_config=ct.ClassifierConfig(labels),
     minimum_deployment_target=ct.target.iOS15,
 )
