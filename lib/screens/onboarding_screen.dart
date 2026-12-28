@@ -143,7 +143,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _page(String title, String sub, List<Widget> children) => ListView(
     padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),
     children: [
-      Text(title, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1.1)),
+      Text(title, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, height: 1.1)),
       const SizedBox(height: 8),
       Text(sub, style: const TextStyle(fontSize: 15.5, color: SP.muted, height: 1.35)),
       const SizedBox(height: 26),
@@ -291,19 +291,24 @@ class _Welcome extends StatelessWidget {
               child: const Icon(Icons.restaurant_rounded, color: Colors.white),
             ),
             const SizedBox(width: 10),
-            const Text('Spoonly', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+            const Text('Spoonly', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
           ],
         ),
         const Spacer(),
         const _PhotoCardArt(),
         const Spacer(),
-        const Text('Snap your food.\nSee your calories.', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, height: 1.08)),
+        const Text('Snap your food.\nSee your calories.', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.08)),
         const SizedBox(height: 12),
         const Text(
           'Take a photo of any meal. Spoonly counts the calories, protein, carbs and fat in seconds.',
           style: TextStyle(fontSize: 16, color: SP.muted, height: 1.4),
         ),
         const SizedBox(height: 10),
+        const Text(
+          'Calories are estimates to guide you. Spoonly is not medical advice.',
+          style: TextStyle(fontSize: 12.5, color: SP.muted, height: 1.4),
+        ),
+        const SizedBox(height: 6),
       ],
     ),
   );
@@ -342,7 +347,7 @@ class _PhotoCardArt extends StatelessWidget {
                       Row(
                         children: [
                           Icon(Icons.local_fire_department_rounded, size: 18, color: SP.orange),
-                          Text(' 634 kcal', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                          Text(' 563 kcal', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         ],
                       ),
                     ],
@@ -353,7 +358,7 @@ class _PhotoCardArt extends StatelessWidget {
             const SizedBox(height: 14),
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [_Pill('Protein 54g', SP.protein), _Pill('Carbs 72g', SP.carbs), _Pill('Fat 14g', SP.fat)],
+              children: [_Pill('Protein 43g', SP.protein), _Pill('Carbs 53g', SP.carbs), _Pill('Fat 19g', SP.fat)],
             ),
           ],
         ),
@@ -387,7 +392,7 @@ class _BigNumber extends StatelessWidget {
       child: Text.rich(
         TextSpan(
           children: [
-            TextSpan(text: value, style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w900)),
+            TextSpan(text: value, style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800)),
             if (unit.isNotEmpty) TextSpan(text: '  $unit', style: const TextStyle(fontSize: 18, color: SP.muted, fontWeight: FontWeight.w700)),
           ],
         ),
@@ -437,7 +442,7 @@ class _PlanReveal extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),
       children: [
-        const Text('Your plan is ready', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
+        const Text('Your plan is ready', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         Text(
           date == null
@@ -449,13 +454,13 @@ class _PlanReveal extends StatelessWidget {
         Center(
           child: Ring(
             value: 0.72,
-            color: SP.orange,
+            color: SP.ink,
             size: 190,
             stroke: 16,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('${t.kcal}', key: const Key('plan_kcal'), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w900)),
+                Text('${t.kcal}', key: const Key('plan_kcal'), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800)),
                 const Text('kcal a day', style: TextStyle(fontSize: 14, color: SP.muted, fontWeight: FontWeight.w700)),
               ],
             ),
@@ -495,7 +500,7 @@ class _Target extends StatelessWidget {
       children: [
         Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(height: 8),
-        Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+        Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         Text(name, style: const TextStyle(fontSize: 13, color: SP.muted, fontWeight: FontWeight.w600)),
       ],
     ),

@@ -1,15 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Spoonly colors: warm cream, deep ink and a fresh tangerine.
+/// Spoonly colors: clean white, soft grey cards, black for actions,
+/// and a warm orange only for the calorie flame.
 class SP {
   static const orange = Color(0xFFFF6A3D);
   static const orangeDark = Color(0xFFE8501F);
   static const peach = Color(0xFFFFEDE5);
-  static const bg = Color(0xFFFBF8F3);
-  static const ink = Color(0xFF17171C);
-  static const muted = Color(0xFF6E6E78);
-  static const line = Color(0xFFEAE5DC);
-  static const soft = Color(0xFFF3EFE8);
+  static const bg = Color(0xFFF6F6F8);
+  static const ink = Color(0xFF111114);
+  static const muted = Color(0xFF8A8A93);
+  static const line = Color(0xFFECECEF);
+  static const soft = Color(0xFFF0F0F3);
 
   static const protein = Color(0xFFEF5B5B);
   static const carbs = Color(0xFFF2A516);
@@ -22,8 +23,9 @@ class SP {
   static const red = Color(0xFFE5484D);
   static const redSoft = Color(0xFFFDECEC);
 
+  /// Buttons and highlights are solid black.
   static const gradient = LinearGradient(
-    colors: [Color(0xFFFF8A4C), Color(0xFFFF5A36)],
+    colors: [Color(0xFF1C1C21), Color(0xFF111114)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -31,14 +33,14 @@ class SP {
   static BoxDecoration card({double radius = 22, Color color = Colors.white, bool selected = false}) => BoxDecoration(
     color: color,
     borderRadius: BorderRadius.circular(radius),
-    border: Border.all(color: selected ? orange : line, width: selected ? 2 : 1),
-    boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 18, offset: Offset(0, 6))],
+    border: Border.all(color: selected ? ink : const Color(0xFFF1F1F4), width: selected ? 2 : 1),
+    boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 24, offset: Offset(0, 8))],
   );
 
   static ThemeData theme() {
     final base = ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: orange, primary: orange, surface: bg),
+      colorScheme: ColorScheme.fromSeed(seedColor: ink, primary: ink, surface: bg),
       scaffoldBackgroundColor: bg,
       fontFamily: 'Inter',
     );
@@ -52,10 +54,10 @@ class SP {
         centerTitle: false,
         titleTextStyle: TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.w800, color: ink),
       ),
-      sliderTheme: const SliderThemeData(activeTrackColor: orange, thumbColor: orange, inactiveTrackColor: line),
+      sliderTheme: const SliderThemeData(activeTrackColor: ink, thumbColor: ink, inactiveTrackColor: line),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : null),
-        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? orange : null),
+        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? ink : null),
       ),
     );
   }
@@ -83,8 +85,8 @@ class BigButton extends StatelessWidget {
           decoration: BoxDecoration(
             gradient: dark || off ? null : SP.gradient,
             color: off ? SP.line : (dark ? SP.ink : null),
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: off ? null : [BoxShadow(color: (dark ? SP.ink : SP.orange).withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 6))],
+            borderRadius: BorderRadius.circular(100),
+            boxShadow: off ? null : [BoxShadow(color: SP.ink.withValues(alpha: 0.18), blurRadius: 16, offset: const Offset(0, 6))],
           ),
           alignment: Alignment.center,
           child: busy

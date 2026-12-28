@@ -53,9 +53,9 @@ void main() {
       await show(const AnalyzingScreen(), 'snap', then: () async {
         await t.pump(const Duration(milliseconds: 700));
       });
-      final b = Demo.bowl();
+      final b = MealAi.fromSeen(Demo.seenBowl);
       final meal = Meal(id: 'x', at: DateTime(2026, 12, 28, 12, 45), title: b.title, items: b.items, source: MealSource.photo, note: b.note);
-      await show(MealScreen(meal: meal, isNew: true, confidence: 'high'), 'meal');
+      await show(MealScreen(meal: meal, isNew: true, confidence: b.confidence, alternatives: b.alternatives), 'meal');
       await show(const HomeScreen(), 'home');
       await show(MealScreen(meal: meal, isNew: true, confidence: 'high'), 'fix', then: () async {
         await t.scrollUntilVisible(find.byKey(const Key('fix_field')), 300, scrollable: find.byType(Scrollable).first);
@@ -65,7 +65,8 @@ void main() {
         FocusManager.instance.primaryFocus?.unfocus();
         await t.pump(const Duration(milliseconds: 300));
       });
-      await show(const HomeScreen(tab: 1), 'progress');
+      await show(const HomeScreen(tab: 2), 'progress');
+      await show(const HomeScreen(tab: 1), 'recipes');
       await show(const OnboardingScreen(startStep: 10, editing: true), 'plan');
       await show(const DescribeScreen(initial: 'Chicken burrito and a coke'), 'describe');
       await show(const PaywallScreen(reason: PaywallReason.welcome), 'paywall');

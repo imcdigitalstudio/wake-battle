@@ -4,12 +4,24 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'demo.dart';
+import 'foods.dart';
 import 'models.dart';
+import 'vision.dart';
 
 /// What the AI says about a photo or a description.
 class MealEstimate {
-  MealEstimate({required this.title, required this.items, this.confidence = 'medium', this.note = '', this.isFood = true});
+  MealEstimate({
+    required this.title,
+    required this.items,
+    this.confidence = 'medium',
+    this.note = '',
+    this.isFood = true,
+    this.alternatives = const [],
+  });
   final String title;
+
+  /// Other foods the photo might be, for a one-tap swap.
+  final List<BaseFood> alternatives;
   final List<FoodItem> items;
   final String confidence;
   final String note;
@@ -54,10 +66,12 @@ class AiFailed implements Exception {
   final String message;
 }
 
-/// Talks to the small Spoonly server, which asks the AI model.
-/// The server holds the AI key, so the key is never inside the app.
+/// Counts a meal from a photo or words.
 ///
-/// Build with: --dart-define=AI_URL=https://your-site/api --dart-define=APP_KEY=...
+/// By default it uses the iPhone's own free image AI (Apple Vision) and the
+/// built-in food list: no internet, no cost, the photo stays on the phone.
+/// A bigger AI on a server can be switched on later with
+/// --dart-define=AI_URL=https://your-site/api --dart-define=APP_KEY=...
 class MealAi {
   MealAi({http.Client? client}) : _client = client ?? http.Client();
   final http.Client _client;
@@ -66,25 +80,117 @@ class MealAi {
   static const appKey = String.fromEnvironment('APP_KEY');
   static const demo = bool.fromEnvironment('DEMO');
 
-  bool get ready => demo || url.isNotEmpty;
+  /// True when typed meals and fixes go to the server AI.
+  bool get ready => url.isNotEmpty;
+
+  /// Photos always work: on the phone, or on the server when one is set.
+  bool get canPhoto => demo || url.isNotEmpty || FoodVision.available;
 
   Future<MealEstimate> photo(Uint8List jpeg, {String hint = ''}) async {
-    if (demo) return Demo.photoEstimate(hint);
+    // Demo builds have no camera: pretend Vision saw a chicken rice bowl.
+    if (demo) return fromSeen(Demo.seenBowl);
+    if (url.isEmpty) return onPhone(jpeg);
     return _post({'image': base64Encode(jpeg), 'mime': 'image/jpeg', if (hint.isNotEmpty) 'hint': hint});
   }
 
+  /// The free way: Apple Vision names the foods, our list gives the numbers
+  /// for one normal serving of each.
+  Future<MealEstimate> onPhone(Uint8List jpeg) async {
+    if (!FoodVision.available) throw AiNotReady();
+    List<Seen> seen;
+    try {
+      seen = await FoodVision.classify(jpeg);
+    } catch (_) {
+      throw AiFailed('Could not read the photo. Please try again.');
+    }
+    return fromSeen(seen);
+  }
+
+  /// Picks the foods to show from what Vision saw.
+  static MealEstimate fromSeen(List<Seen> seen) {
+    final found = FoodVision.foods(seen);
+    if (found.isEmpty) return MealEstimate(title: '', items: const [], isFood: false);
+    final top = found.first.$2;
+    final picked = found.where((f) => f.$2 >= 0.15 && f.$2 >= top * 0.5).take(3).toList();
+    if (picked.isEmpty) picked.add(found.first);
+    final items = [for (final f in picked) f.$1.item()];
+    final names = picked.map((f) => f.$1.name.split(',').first.toLowerCase()).toList();
+    var title = names.length == 1 ? names.first : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+    title = title[0].toUpperCase() + title.substring(1);
+    return MealEstimate(
+      title: title,
+      items: items,
+      confidence: top >= 0.6 ? 'high' : (top >= 0.3 ? 'medium' : 'low'),
+      note: 'Counted for one normal serving. Tap a food if yours was bigger or smaller.',
+      alternatives: [for (final f in found.skip(picked.length).take(6)) f.$1],
+    );
+  }
+
   Future<MealEstimate> describe(String text) async {
-    if (demo) return Demo.textEstimate(text);
     return _post({'text': text});
   }
 
   /// Asks again with the user's correction, e.g. "it was 2 eggs, not 3".
   Future<MealEstimate> fix(Meal meal, String correction) async {
-    if (demo) return Demo.fixEstimate(meal, correction);
+    if (url.isEmpty) return localFix(meal, correction);
     return _post({
       'fix': correction,
       'previous': {'title': meal.title, 'items': meal.items.map((i) => {'name': i.name, 'grams': i.grams, 'portion': i.portion}).toList()},
     });
+  }
+
+  /// Understands simple fixes on the phone: "it was 2 eggs", "half the rice",
+  /// "no avocado", "double the chicken", "it was a salad".
+  static MealEstimate localFix(Meal meal, String correction) {
+    final c = ' ${correction.toLowerCase()} ';
+    final items = [...meal.items];
+    int match() {
+      for (var i = 0; i < items.length; i++) {
+        final words = items[i].name.toLowerCase().split(RegExp(r'[^a-z]+')).where((w) => w.length > 2);
+        for (final w in words) {
+          final stem = w.endsWith('s') ? w.substring(0, w.length - 1) : w;
+          if (c.contains(stem)) return i;
+        }
+      }
+      return -1;
+    }
+
+    var i = match();
+    if (i < 0) {
+      // Maybe a different food: "it was a salad".
+      final hits = Foods.search(correction.replaceAll(RegExp(r'\b(it|was|is|a|an|the|not|actually|just)\b', caseSensitive: false), ' '));
+      if (hits.isNotEmpty && items.length <= 1) {
+        final f = hits.first;
+        return MealEstimate(title: f.name.split(',').first, items: [f.item()], confidence: 'medium', note: 'Changed to ${f.name}.');
+      }
+      throw AiFailed('Tap the food in the list to change it.');
+    }
+    final it = items[i];
+    if (RegExp(r'\b(no|without|remove|delete|didn.?t have|did not have)\b').hasMatch(c)) {
+      items.removeAt(i);
+    } else {
+      final base = double.tryParse(RegExp(r'^(\d+(?:\.\d+)?) x ').firstMatch(it.portion)?.group(1) ?? '') ?? 1.0;
+      final n = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(c);
+      double f;
+      if (c.contains('half')) {
+        f = 0.5;
+      } else if (RegExp(r'\b(double|twice)\b').hasMatch(c)) {
+        f = 2;
+      } else if (RegExp(r'\b(triple|three times)\b').hasMatch(c)) {
+        f = 3;
+      } else if (n != null) {
+        f = double.parse(n[1]!) / base;
+      } else if (RegExp(r'\b(more|bigger|large|big)\b').hasMatch(c)) {
+        f = 1.5;
+      } else if (RegExp(r'\b(less|smaller|small|little)\b').hasMatch(c)) {
+        f = 0.7;
+      } else {
+        throw AiFailed('Tap the food in the list to change it.');
+      }
+      if (f <= 0 || f > 20) throw AiFailed('Tap the food in the list to change it.');
+      items[i] = it.scaled(f);
+    }
+    return MealEstimate(title: meal.title, items: items, confidence: 'high');
   }
 
   Future<MealEstimate> _post(Map<String, dynamic> body) async {

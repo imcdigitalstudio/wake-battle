@@ -28,23 +28,19 @@ import 'helpers.dart';
 class ReelAi extends MealAi {
   Completer<MealEstimate>? pending;
   @override
-  bool get ready => true;
+  bool get ready => false;
   @override
   Future<MealEstimate> photo(Uint8List jpeg, {String hint = ''}) {
     pending = Completer<MealEstimate>();
     return pending!.future;
   }
 
-  void release() => pending?.complete(Demo.bowl());
-  @override
-  Future<MealEstimate> describe(String text) async => Demo.textEstimate(text);
-  @override
-  Future<MealEstimate> fix(Meal meal, String correction) async => Demo.fixEstimate(meal, correction);
+  void release() => pending?.complete(MealAi.fromSeen(Demo.seenBowl));
 }
 
 /// Records the real app screens, frame by frame, for the Reels.
 /// flutter test --tags reels test/reel_frames_test.dart
-/// Saves build/reel_frames/<clip>/f0000.png ... at 30 frames a second.
+/// Saves build/reel_frames/CLIP/f0000.png and on, at 30 frames a second.
 void main() {
   Future<void> frame(WidgetTester t, String dir, int i) async {
     final b = t.renderObject(find.byKey(shotKey)) as RenderRepaintBoundary;
@@ -96,7 +92,7 @@ void main() {
   bool want(String c) => only == null || only == c;
 
   Meal bowlMeal() {
-    final b = Demo.bowl();
+    final b = MealAi.fromSeen(Demo.seenBowl);
     return Meal(id: 'x', at: DateTime(2026, 12, 28, 12, 45), title: b.title, items: b.items, source: MealSource.photo, note: b.note);
   }
 
@@ -178,7 +174,7 @@ void main() {
       final (app, _) = await start(t);
       final home = switch (c) {
         'home' => const HomeScreen(),
-        'progress' => const HomeScreen(tab: 1),
+        'progress' => const HomeScreen(tab: 2),
         _ => const OnboardingScreen(startStep: 10, editing: true),
       };
       await open(t, app, home);

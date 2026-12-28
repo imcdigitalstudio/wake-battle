@@ -1,10 +1,23 @@
 import 'ai.dart';
 import 'foods.dart';
 import 'models.dart';
+import 'vision.dart';
 
 /// Sample data for store pictures, Reels and the App Review team.
 /// Used only in builds made with --dart-define=DEMO=true.
 class Demo {
+  /// What Apple Vision might say about a chicken rice bowl photo.
+  static const seenBowl = [
+    Seen('food', 0.93),
+    Seen('rice', 0.72),
+    Seen('chicken', 0.61),
+    Seen('avocado', 0.38),
+    Seen('beans', 0.27),
+    Seen('salad', 0.2),
+    Seen('burrito', 0.16),
+    Seen('corn', 0.11),
+  ];
+
   static FoodItem _f(String name, double g, double k, double p, double c, double f, String portion) =>
       FoodItem(name: name, grams: g, kcal: k, protein: p, carbs: c, fat: f, portion: portion);
 
@@ -99,7 +112,7 @@ class Demo {
   static List<Meal> today(DateTime day) {
     DateTime at(int h, int m) => DateTime(day.year, day.month, day.day, h, m);
     final b = breakfast();
-    final l = bowl();
+    final l = MealAi.fromSeen(seenBowl);
     final s = textEstimate('yogurt');
     return [
       Meal(id: 'd1', at: at(8, 10), title: b.title, items: b.items, source: MealSource.photo),

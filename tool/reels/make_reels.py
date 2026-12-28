@@ -18,13 +18,13 @@ YEL = (255, 214, 10)
 # (clip, badge, color, badge time, captions [(time, text with [highlight])])
 OR, RD, GR = (255, 106, 61), (229, 72, 77), (31, 163, 91)
 REELS = [
-    ('bowl', '634 KCAL', OR, 3.0, [(0, 'How many calories in a [rice bowl]?'), (1.4, 'Just take a [photo]'), (3.0, '[634] calories, 55 g protein'), (5.0, 'Every food, [counted for you]')]),
+    ('bowl', '563 KCAL', OR, 3.0, [(0, 'How many calories in a [rice bowl]?'), (1.4, 'Just take a [photo]'), (3.0, '[563] calories, 43 g protein'), (5.0, 'Free AI, right on your [iPhone]')]),
     ('burger', '1,040 KCAL', RD, 4.4, [(0, 'Burger, fries and a coke'), (2.0, 'Guess the [calories]'), (4.4, '[1,040] calories'), (6.2, 'That is half a [day] for most people')]),
     ('pizza', '974 KCAL', RD, 4.4, [(0, '3 slices of [pizza]'), (2.0, 'How bad can it [be]?'), (4.4, '[974] calories'), (6.2, 'Just type it. Spoonly [counts] it')]),
-    ('latte', '685 KCAL', OR, 4.4, [(0, 'Your [morning] coffee break'), (2.0, 'Latte + muffin = ?'), (4.4, '[685] calories'), (6.2, 'More than a [full lunch]')]),
+    ('latte', '620 KCAL', OR, 4.4, [(0, 'Your [morning] coffee break'), (2.0, 'Latte + muffin = ?'), (4.4, '[620] calories'), (6.2, 'As much as a [full lunch]')]),
     ('salad', '578 KCAL', OR, 4.4, [(0, 'A salad is always [healthy]?'), (2.0, 'Caesar with chicken'), (4.4, '[578] calories'), (6.2, 'Most of it is the [dressing]')]),
-    ('breakfast', '452 KCAL', GR, 4.4, [(0, 'A good [breakfast]'), (2.0, 'Eggs, toast, avocado'), (4.4, '[452] calories, 27 g protein'), (6.2, 'Count it in [2 seconds]')]),
-    ('fix', '530 KCAL', GR, 3.3, [(0, 'The AI got it [wrong]?'), (1.6, 'Just [tell it]'), (3.3, 'Fixed: now [530] calories'), (5.0, 'No weighing, [no searching]')]),
+    ('breakfast', '427 KCAL', GR, 4.4, [(0, 'A good [breakfast]'), (2.0, 'Eggs, toast, avocado'), (4.4, '[427] calories, 19 g protein'), (6.2, 'Count it in [2 seconds]')]),
+    ('fix', '460 KCAL', GR, 3.3, [(0, 'Ate less than [that]?'), (1.6, 'Just [tell it]'), (3.3, 'Fixed: now [460] calories'), (5.0, 'No weighing, [no searching]')]),
     ('home', 'ON TRACK', GR, 2.6, [(0, 'How many calories are [left] today?'), (2.6, '[168] left. Easy dinner.'), (4.4, 'Protein, carbs and fat [too]')]),
     ('progress', 'YOUR CHART', GR, 2.6, [(0, 'See your [progress]'), (2.6, 'Your weight, [week by week]'), (4.4, 'Calories for the last [7 days]')]),
     ('plan', 'YOUR PLAN', OR, 2.6, [(0, 'How many calories should [you] eat?'), (2.6, 'Spoonly works it out [for you]'), (4.4, 'From your [goal] and your body')]),

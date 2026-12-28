@@ -5,7 +5,7 @@ import '../app_state.dart';
 import '../purchases.dart';
 import '../theme.dart';
 
-enum PaywallReason { welcome, limit, button }
+enum PaywallReason { welcome, limit, button, recipes, saved }
 
 const termsUrl = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 const privacyUrl = 'https://github.com/imcdigitalstudio/wake-battle/blob/spoonly/store/privacy.md';
@@ -71,20 +71,24 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        widget.reason == PaywallReason.limit ? 'You used your 3 free AI scans today' : 'Spoonly Pro',
+                        switch (widget.reason) {
+                          PaywallReason.limit => 'You used your 3 free photo scans today',
+                          PaywallReason.recipes => 'Unlock all recipes',
+                          PaywallReason.saved => 'Save meals with Pro',
+                          _ => 'Spoonly Pro',
+                        },
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, height: 1.15),
+                        style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, height: 1.15),
                       ),
                       const SizedBox(height: 8),
                       const Text('Reach your goal faster. Just snap your food.',
                           textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, color: SP.muted)),
                       const SizedBox(height: 20),
-                      const _Benefit('Unlimited AI photo scans'),
-                      const _Benefit('Fix any meal with one sentence'),
-                      const _Benefit('Describe a meal in words, no photo needed'),
-                      const _Benefit('Progress charts for weight and calories'),
-                      const _Benefit('Barcode scanner with real serving sizes'),
-                      const SizedBox(height: 18),
+                      const _Benefit('Unlimited photo scans, every day'),
+                      const _Benefit('All recipes, with calories counted'),
+                      const _Benefit('Save meals and log them again in one tap'),
+                      const _Benefit('Photos stay on your iPhone, never uploaded'),
+                                                                  const SizedBox(height: 18),
                       _PlanCard(
                         key: const Key('plan_yearly'),
                         selected: _plan == yearlyId,
@@ -188,7 +192,7 @@ class _PlanCard extends StatelessWidget {
         decoration: SP.card(radius: 20, selected: selected),
         child: Row(
           children: [
-            Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: selected ? SP.orange : SP.line),
+            Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: selected ? SP.ink : SP.line),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -212,7 +216,7 @@ class _PlanCard extends StatelessWidget {
                 ],
               ),
             ),
-            Text(price, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+            Text(price, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           ],
         ),
       ),

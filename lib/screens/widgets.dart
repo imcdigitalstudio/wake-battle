@@ -80,7 +80,7 @@ class MacroCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text('${left.abs().round()}g', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+          Text('${left.abs().round()}g', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           Text(over ? 'over' : 'left', style: TextStyle(fontSize: 12.5, color: over ? SP.red : SP.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           ClipRRect(
@@ -127,21 +127,25 @@ class MealThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = BorderRadius.circular(size * 0.28);
-    if (meal.imagePath.isNotEmpty && File(meal.imagePath).existsSync()) {
+    final path = meal.imagePath;
+    if (path.startsWith('asset:')) {
       return ClipRRect(
         borderRadius: r,
-        child: Image.file(File(meal.imagePath), width: size, height: size, fit: BoxFit.cover, cacheWidth: (size * 3).round()),
+        child: Image.asset(path.substring(6), width: size, height: size, fit: BoxFit.cover, cacheWidth: (size * 3).round()),
+      );
+    }
+    if (path.isNotEmpty && File(path).existsSync()) {
+      return ClipRRect(
+        borderRadius: r,
+        child: Image.file(File(path), width: size, height: size, fit: BoxFit.cover, cacheWidth: (size * 3).round()),
       );
     }
     final c = colorFor(meal.title);
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: r,
-        gradient: LinearGradient(colors: [c.withValues(alpha: 0.85), c], begin: Alignment.topLeft, end: Alignment.bottomRight),
-      ),
-      child: Icon(iconFor(meal.title), color: Colors.white, size: size * 0.48),
+      decoration: BoxDecoration(borderRadius: r, color: c.withValues(alpha: 0.12)),
+      child: Icon(iconFor(meal.title), color: c, size: size * 0.46),
     );
   }
 }

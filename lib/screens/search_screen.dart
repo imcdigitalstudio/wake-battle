@@ -82,7 +82,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       leading: MealThumb(meal: m, size: 44),
                       title: Text(m.title, style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text('${m.kcal.round()} kcal · P ${m.protein.round()}g'),
-                      trailing: const Icon(Icons.add_circle_rounded, color: SP.orange),
+                      trailing: const Icon(Icons.add_circle_rounded, color: SP.ink),
                       onTap: () => _pickSaved(m),
                     ),
                   const SizedBox(height: 10),
@@ -94,7 +94,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     contentPadding: const EdgeInsets.symmetric(vertical: 0),
                     title: Text(f.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text('${f.portion} · ${(f.kcal * f.g / 100).round()} kcal'),
-                    trailing: const Icon(Icons.add_circle_outline_rounded, color: SP.orange),
+                    trailing: const Icon(Icons.add_circle_outline_rounded, color: SP.ink),
                     onTap: () => _pickFood(f),
                   ),
                 if (_q.isNotEmpty && foods.isEmpty && !widget.pickOnly)
@@ -122,6 +122,6 @@ class _Head extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 6, bottom: 4),
-    child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: SP.muted)),
+    child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: SP.muted)),
   );
 }

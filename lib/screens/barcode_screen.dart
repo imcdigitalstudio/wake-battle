@@ -131,7 +131,7 @@ class _BarcodeScreenState extends State<BarcodeScreen> with SingleTickerProvider
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Not in the database yet', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            const Text('Not in the database yet', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             const Text('Type the food name and amount, and we will count it.', style: TextStyle(fontSize: 15.5, color: SP.muted, height: 1.4)),
             const SizedBox(height: 22),
@@ -187,7 +187,7 @@ class _BarcodeScreenState extends State<BarcodeScreen> with SingleTickerProvider
                     animation: _line,
                     builder: (context, _) => Align(
                       alignment: Alignment(0, -0.85 + 1.7 * _line.value),
-                      child: Container(height: 3, margin: const EdgeInsets.symmetric(horizontal: 14), color: SP.orange),
+                      child: Container(height: 3, margin: const EdgeInsets.symmetric(horizontal: 14), color: SP.ink),
                     ),
                   ),
                 ],
@@ -237,7 +237,7 @@ class _DemoBar extends StatelessWidget {
     child: Row(
       children: [
         const Expanded(
-          child: Text('TRAIL OATS\nProtein\nGranola Bar', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, height: 1.1)),
+          child: Text('TRAIL OATS\nProtein\nGranola Bar', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, height: 1.1)),
         ),
         Container(
           width: 96,
@@ -280,14 +280,14 @@ class _ServingSheetState extends State<_ServingSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(p.product.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+          Text(p.product.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           if (p.product.brand.isNotEmpty) Text(p.product.brand, style: const TextStyle(color: SP.muted, fontWeight: FontWeight.w700)),
           if (halal.isNotEmpty) ...[
             const SizedBox(height: 8),
             _HalalLine(code: halal, product: p.product),
           ],
           const SizedBox(height: 16),
-          Text('${it.kcal.round()} kcal', key: const Key('serving_kcal'), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900)),
+          Text('${it.kcal.round()} kcal', key: const Key('serving_kcal'), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800)),
           Text('P ${it.protein.round()}g · C ${it.carbs.round()}g · F ${it.fat.round()}g', style: const TextStyle(color: SP.muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 16),
           Row(

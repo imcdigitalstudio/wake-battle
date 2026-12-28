@@ -148,24 +148,35 @@ class Foods {
   ];
 
   /// Simple search: every word must match the name or a tag.
+  /// Whole words count most, so "fries" finds French fries, not fried chicken.
   static List<BaseFood> search(String q) {
     final words = q.toLowerCase().split(RegExp(r'[^a-z0-9]+')).where((w) => w.length > 1).toList();
     if (words.isEmpty) return const [];
     final scored = <(BaseFood, int)>[];
     for (final f in all) {
       final hay = '${f.name} ${f.tags.join(' ')}'.toLowerCase();
+      final hayWords = hay.split(RegExp(r'[^a-z0-9]+')).toSet();
+      final short = f.name.toLowerCase().split(',').first.trim();
       var score = 0;
       var ok = true;
       for (final w in words) {
         final stem = w.endsWith('s') && w.length > 3 ? w.substring(0, w.length - 1) : w;
-        if (hay.contains(w) || hay.contains(stem)) {
-          score += f.name.toLowerCase().startsWith(stem) ? 3 : 1;
+        if (hayWords.contains(w) || hayWords.contains(stem) || hayWords.contains('${stem}s') || hayWords.contains('${stem}es')) {
+          score += 5;
+        } else if (hay.contains(w) || hay.contains(stem)) {
+          score += 1;
         } else {
           ok = false;
           break;
         }
+        if (short.startsWith(stem)) score += 2;
       }
-      if (ok) scored.add((f, score));
+      if (!ok) continue;
+      final qn = words.join(' ');
+      if (short == qn || short == '${qn}s' || '${short}s' == qn) score += 10;
+      // Shorter names are the plainer match: "Avocado" before "Avocado toast".
+      score = score * 100 - short.length;
+      scored.add((f, score));
     }
     scored.sort((a, b) => b.$2.compareTo(a.$2));
     return scored.map((e) => e.$1).toList();

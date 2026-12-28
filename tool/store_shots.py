@@ -7,7 +7,7 @@ FONT = 'assets/fonts/Inter-Black.otf'
 FONT2 = 'assets/fonts/Inter-SemiBold.otf'
 items = [
     ('snap', 'Snap your food', 'AI counts it in seconds'),
-    ('meal', 'See every food', 'calories, protein, carbs, fat'),
+    ('meal', 'See the calories', 'and protein, carbs and fat'),
     ('home', 'Know what is left', 'for today, at a glance'),
     ('fix', 'Fix it in words', '"it was half a cup of rice"'),
     ('progress', 'Watch the weight', 'go down, week by week'),

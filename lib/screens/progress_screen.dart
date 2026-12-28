@@ -66,7 +66,7 @@ class ProgressScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
             children: [
-              const Text('Progress', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+              const Text('Progress', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(18),
@@ -81,7 +81,7 @@ class ProgressScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text('Weight now', style: TextStyle(color: SP.muted, fontWeight: FontWeight.w700)),
-                              Text(Units.weight(now, p.imperial), key: const Key('weight_now'), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
+                              Text(Units.weight(now, p.imperial), key: const Key('weight_now'), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
                               if (weights.length > 1)
                                 Text(
                                   '${change <= 0 ? '' : '+'}${Units.weight(change, p.imperial)} since you started',
@@ -115,7 +115,7 @@ class ProgressScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Last 7 days', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                    const Text('Last 7 days', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                     Text(logged.isEmpty ? 'No meals logged yet' : 'Average ${avg.round()} kcal a day · goal ${t.kcal}',
                         style: const TextStyle(color: SP.muted, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 14),
@@ -151,12 +151,12 @@ class _Stat extends StatelessWidget {
     decoration: SP.card(radius: 22),
     child: Row(
       children: [
-        Icon(icon, color: SP.orange, size: 28),
+        Icon(icon, color: SP.ink, size: 28),
         const SizedBox(width: 10),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             Text(label, style: const TextStyle(color: SP.muted, fontWeight: FontWeight.w600)),
           ],
         ),
@@ -238,7 +238,7 @@ class _WeightPainter extends CustomPainter {
       fill,
       Paint()
         ..shader = LinearGradient(
-          colors: [SP.orange.withValues(alpha: 0.22), SP.orange.withValues(alpha: 0)],
+          colors: [SP.ink.withValues(alpha: 0.22), SP.ink.withValues(alpha: 0)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ).createShader(Offset.zero & size),
@@ -246,12 +246,12 @@ class _WeightPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = SP.orange
+        ..color = SP.ink
         ..strokeWidth = 3
         ..style = PaintingStyle.stroke
         ..strokeJoin = StrokeJoin.round,
     );
-    canvas.drawCircle(pt(w.last), 5.5, Paint()..color = SP.orange);
+    canvas.drawCircle(pt(w.last), 5.5, Paint()..color = SP.ink);
     canvas.drawCircle(pt(w.last), 2.5, Paint()..color = Colors.white);
   }
 

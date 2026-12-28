@@ -6,6 +6,7 @@ import '../theme.dart';
 import 'add_flow.dart';
 import 'meal_screen.dart';
 import 'progress_screen.dart';
+import 'recipes_screen.dart';
 import 'settings_screen.dart';
 import 'widgets.dart';
 
@@ -23,7 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _tab, children: const [TodayTab(), ProgressScreen(), SettingsScreen()]),
+      body: IndexedStack(index: _tab, children: const [TodayTab(), RecipesScreen(), ProgressScreen(), SettingsScreen()]),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: Semantics(
         button: true,
@@ -37,7 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
             decoration: BoxDecoration(
               gradient: SP.gradient,
               shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: SP.orange.withValues(alpha: 0.4), blurRadius: 18, offset: const Offset(0, 6))],
+              boxShadow: [BoxShadow(color: SP.ink.withValues(alpha: 0.4), blurRadius: 18, offset: const Offset(0, 6))],
             ),
             child: const Icon(Icons.add_rounded, color: Colors.white, size: 36),
           ),
@@ -51,10 +52,10 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Row(
           children: [
             _Tab(icon: Icons.home_rounded, label: 'Today', on: _tab == 0, onTap: () => setState(() => _tab = 0), k: 'tab_today'),
-            _Tab(icon: Icons.insights_rounded, label: 'Progress', on: _tab == 1, onTap: () => setState(() => _tab = 1), k: 'tab_progress'),
+            _Tab(icon: Icons.menu_book_rounded, label: 'Recipes', on: _tab == 1, onTap: () => setState(() => _tab = 1), k: 'tab_recipes'),
             const SizedBox(width: 70),
-            _Tab(icon: Icons.settings_rounded, label: 'Settings', on: _tab == 2, onTap: () => setState(() => _tab = 2), k: 'tab_settings'),
-            const Expanded(child: SizedBox()),
+            _Tab(icon: Icons.insights_rounded, label: 'Progress', on: _tab == 2, onTap: () => setState(() => _tab = 2), k: 'tab_progress'),
+            _Tab(icon: Icons.settings_rounded, label: 'Settings', on: _tab == 3, onTap: () => setState(() => _tab = 3), k: 'tab_settings'),
           ],
         ),
       ),
@@ -116,7 +117,7 @@ class TodayTab extends StatelessWidget {
                     child: const Icon(Icons.restaurant_rounded, color: Colors.white, size: 20),
                   ),
                   const SizedBox(width: 9),
-                  const Text('Spoonly', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                  const Text('Spoonly', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   const Spacer(),
                   Container(
                     key: const Key('streak'),
@@ -126,7 +127,7 @@ class TodayTab extends StatelessWidget {
                       children: [
                         const Icon(Icons.local_fire_department_rounded, color: SP.orange, size: 19),
                         const SizedBox(width: 4),
-                        Text('$streak', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                        Text('$streak', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                       ],
                     ),
                   ),
@@ -144,7 +145,7 @@ class TodayTab extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${left.abs().round()}', key: const Key('kcal_left'), style: const TextStyle(fontSize: 46, fontWeight: FontWeight.w900, height: 1)),
+                          Text('${left.abs().round()}', key: const Key('kcal_left'), style: const TextStyle(fontSize: 46, fontWeight: FontWeight.w800, height: 1)),
                           const SizedBox(height: 4),
                           Text(left >= 0 ? 'calories left' : 'calories over',
                               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: left >= 0 ? SP.muted : SP.red)),
@@ -176,10 +177,10 @@ class TodayTab extends StatelessWidget {
               const SizedBox(height: 22),
               Row(
                 children: [
-                  const Text('Meals', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                  const Text('Meals', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                   const Spacer(),
                   if (!app.isPro && !AppState.demo)
-                    Text('${app.store.aiLeft} free AI scans today', style: const TextStyle(fontSize: 12.5, color: SP.muted, fontWeight: FontWeight.w600)),
+                    Text('${app.store.aiLeft} free photo scans today', style: const TextStyle(fontSize: 12.5, color: SP.muted, fontWeight: FontWeight.w600)),
                 ],
               ),
               const SizedBox(height: 10),
@@ -224,12 +225,12 @@ class _WeekStrip extends StatelessWidget {
                     children: [
                       Text(names[d.weekday - 1], style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: on ? Colors.white70 : SP.muted)),
                       const SizedBox(height: 3),
-                      Text('${d.day}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: on ? Colors.white : SP.ink)),
+                      Text('${d.day}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: on ? Colors.white : SP.ink)),
                       const SizedBox(height: 4),
                       Container(
                         width: 6,
                         height: 6,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: has ? SP.orange : Colors.transparent),
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: has ? SP.ink : Colors.transparent),
                       ),
                     ],
                   ),
@@ -251,7 +252,7 @@ class _Empty extends StatelessWidget {
     decoration: SP.card(radius: 22),
     child: const Column(
       children: [
-        Icon(Icons.photo_camera_rounded, size: 40, color: SP.orange),
+        Icon(Icons.photo_camera_rounded, size: 40, color: SP.ink),
         SizedBox(height: 10),
         Text('Nothing logged yet', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         SizedBox(height: 4),

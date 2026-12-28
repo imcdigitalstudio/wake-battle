@@ -2,20 +2,34 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ai.dart';
 import '../app_state.dart';
+import '../foods.dart';
 import '../models.dart';
 import '../theme.dart';
+import 'paywall_screen.dart';
 import 'search_screen.dart';
 import 'widgets.dart';
 
 /// Check and change a meal before logging it, or change a logged meal.
 class MealScreen extends StatefulWidget {
-  const MealScreen({super.key, required this.meal, required this.isNew, this.confidence = ''});
+  const MealScreen({super.key, required this.meal, required this.isNew, this.confidence = '', this.alternatives = const []});
   final Meal meal;
   final bool isNew;
   final String confidence;
 
-  static Future<void> open(BuildContext context, Meal meal, {required bool isNew, bool replace = false, String confidence = ''}) {
-    final route = MaterialPageRoute<void>(builder: (_) => MealScreen(meal: meal, isNew: isNew, confidence: confidence));
+  /// Other foods the photo might be: one tap swaps the meal to that food.
+  final List<BaseFood> alternatives;
+
+  static Future<void> open(
+    BuildContext context,
+    Meal meal, {
+    required bool isNew,
+    bool replace = false,
+    String confidence = '',
+    List<BaseFood> alternatives = const [],
+  }) {
+    final route = MaterialPageRoute<void>(
+      builder: (_) => MealScreen(meal: meal, isNew: isNew, confidence: confidence, alternatives: alternatives),
+    );
     return replace ? Navigator.of(context).pushReplacement(route) : Navigator.of(context).push(route);
   }
 
@@ -28,6 +42,16 @@ class _MealScreenState extends State<MealScreen> {
   final _fix = TextEditingController();
   bool _fixing = false;
   bool _saveToo = false;
+  late List<BaseFood> _alts = widget.alternatives;
+
+  void _swap(BaseFood f) {
+    final first = _m.items.isEmpty ? null : _m.items.first;
+    final items = [f.item(), ..._m.items.skip(1)];
+    setState(() {
+      _alts = [if (first != null) ...Foods.search(first.name).take(1), ..._alts.where((a) => a != f)];
+      _m = _m.copyWith(items: items, title: items.length == 1 ? f.name.split(',').first : null);
+    });
+  }
 
   @override
   void dispose() {
@@ -96,7 +120,7 @@ class _MealScreenState extends State<MealScreen> {
       _fix.clear();
       toast(context, 'Updated');
     } on AiNotReady {
-      if (mounted) toast(context, 'AI fixing is not switched on in this test version yet. Tap a food to change it.');
+      if (mounted) toast(context, 'Tap the food in the list to change it.');
     } on AiOffline {
       if (mounted) toast(context, 'No internet. Tap a food to change it by hand.');
     } on AiFailed catch (e) {
@@ -118,9 +142,17 @@ class _MealScreenState extends State<MealScreen> {
     if (widget.isNew) toast(context, 'Logged ${_m.kcal.round()} kcal');
   }
 
-  void _saveForLater() {
+  Future<bool> _proForSaving() async {
+    final app = AppScope.of(context);
+    if (app.isPro || AppState.demo) return true;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaywallScreen(reason: PaywallReason.saved)));
+    return app.isPro;
+  }
+
+  Future<void> _saveForLater() async {
     final app = AppScope.of(context);
     if (_m.items.isEmpty) return;
+    if (!await _proForSaving() || !mounted) return;
     app.store.saveForLater(_m);
     app.changed();
     Navigator.of(context).pop();
@@ -167,7 +199,7 @@ class _MealScreenState extends State<MealScreen> {
                   children: [
                     GestureDetector(
                       onTap: _rename,
-                      child: Text(_m.title, key: const Key('meal_title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.15)),
+                      child: Text(_m.title, key: const Key('meal_title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.15)),
                     ),
                     const SizedBox(height: 6),
                     GestureDetector(
@@ -199,8 +231,15 @@ class _MealScreenState extends State<MealScreen> {
                   children: [
                     const Icon(Icons.local_fire_department_rounded, color: SP.orange, size: 30),
                     const SizedBox(width: 6),
-                    Text('${_m.kcal.round()}', key: const Key('meal_kcal'), style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900)),
+                    Text('${_m.kcal.round()}', key: const Key('meal_kcal'), style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w800)),
                     const Text('  kcal', style: TextStyle(fontSize: 16, color: SP.muted, fontWeight: FontWeight.w700)),
+                    const Spacer(),
+                    Container(
+                      key: const Key('estimate_label'),
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(color: SP.soft, borderRadius: BorderRadius.circular(100)),
+                      child: const Text('Estimate', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SP.muted)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -214,6 +253,24 @@ class _MealScreenState extends State<MealScreen> {
               ],
             ),
           ),
+          if (_alts.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Text('Not right? Tap the food:', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: SP.muted)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final f in _alts)
+                  ActionChip(
+                    label: Text(f.name.split(',').first),
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: SP.line),
+                    onPressed: () => _swap(f),
+                  ),
+              ],
+            ),
+          ],
           if (_m.note.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(_m.note, style: const TextStyle(fontSize: 13.5, color: SP.muted, height: 1.35)),
@@ -221,7 +278,7 @@ class _MealScreenState extends State<MealScreen> {
           const SizedBox(height: 20),
           Row(
             children: [
-              const Text('Foods', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              const Text('Foods', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const Spacer(),
               const Text('Tap to change the amount', style: TextStyle(fontSize: 12.5, color: SP.muted)),
             ],
@@ -240,7 +297,7 @@ class _MealScreenState extends State<MealScreen> {
             decoration: SP.card(radius: 18),
             child: Row(
               children: [
-                const Icon(Icons.auto_awesome_rounded, color: SP.orange, size: 20),
+                const Icon(Icons.auto_awesome_rounded, color: SP.ink, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
@@ -267,7 +324,10 @@ class _MealScreenState extends State<MealScreen> {
               key: const Key('save_too'),
               contentPadding: EdgeInsets.zero,
               value: _saveToo,
-              onChanged: (v) => setState(() => _saveToo = v),
+              onChanged: (v) async {
+                if (v && !await _proForSaving()) return;
+                if (mounted) setState(() => _saveToo = v);
+              },
               title: const Text('Also save to My meals', style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: const Text('Log it again later with one tap'),
             ),
@@ -328,7 +388,7 @@ class _MacroTotal extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 3),
-      Text('${g.round()}g', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+      Text('${g.round()}g', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
     ],
   );
 }
@@ -397,7 +457,7 @@ class _PortionSheetState extends State<_PortionSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(widget.item.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+          Text(widget.item.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text('${it.grams.round()} g  ·  ${it.kcal.round()} kcal', key: const Key('portion_value'), style: const TextStyle(fontSize: 17, color: SP.muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 18),

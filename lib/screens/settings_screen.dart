@@ -91,7 +91,7 @@ class SettingsScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
             children: [
-              const Text('Settings', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+              const Text('Settings', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
               const SizedBox(height: 14),
               GestureDetector(
                 onTap: app.isPro
@@ -110,8 +110,8 @@ class SettingsScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(app.isPro ? 'Spoonly Pro is on' : 'Try Spoonly Pro free',
-                                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-                            Text(app.isPro ? 'Unlimited AI scans. Thank you!' : 'Unlimited AI scans, 3 days free',
+                                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                            Text(app.isPro ? 'Unlimited photo scans. Thank you!' : 'Unlimited photo scans, 3 days free',
                                 style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
                           ],
                         ),

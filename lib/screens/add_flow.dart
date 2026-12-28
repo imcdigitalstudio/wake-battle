@@ -138,7 +138,7 @@ class _Big extends StatelessWidget {
         children: [
           Icon(icon, size: 30, color: hot ? Colors.white : SP.ink),
           const Spacer(),
-          Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: hot ? Colors.white : SP.ink)),
+          Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: hot ? Colors.white : SP.ink)),
           Text(sub, style: TextStyle(fontSize: 13, color: hot ? Colors.white70 : SP.muted)),
         ],
       ),
@@ -162,7 +162,7 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
   String? _error;
   int _phase = 0;
 
-  static const _phases = ['Finding each food…', 'Guessing the portions…', 'Counting calories and protein…'];
+  static const _phases = ['Looking at your photo…', 'Finding the food…', 'Counting calories and protein…'];
 
   @override
   void initState() {
@@ -192,7 +192,7 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
       }
       if (!mounted) return;
       if (!est.isFood) {
-        setState(() => _error = 'We could not see any food in this photo. Try again with the food in the middle.');
+        setState(() => _error = 'We could not tell which food this is. Try again from above, or type it instead.');
         return;
       }
       app.countAi();
@@ -205,9 +205,9 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
         imagePath: widget.path,
         note: est.note,
       );
-      await MealScreen.open(context, meal, isNew: true, replace: true, confidence: est.confidence);
+      await MealScreen.open(context, meal, isNew: true, replace: true, confidence: est.confidence, alternatives: est.alternatives);
     } on AiNotReady {
-      setState(() => _error = 'Photo scanning is not switched on in this test version yet. You can describe the meal or search for it instead.');
+      setState(() => _error = 'Photo scanning works on iPhone. You can describe the meal or search for it instead.');
     } on AiOffline {
       setState(() => _error = 'No internet. Connect and try again.');
     } on AiFailed catch (e) {
@@ -252,9 +252,9 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
                               height: 4,
                               margin: const EdgeInsets.symmetric(horizontal: 10),
                               decoration: BoxDecoration(
-                                color: SP.orange,
+                                color: SP.ink,
                                 borderRadius: BorderRadius.circular(4),
-                                boxShadow: [BoxShadow(color: SP.orange.withValues(alpha: 0.8), blurRadius: 16)],
+                                boxShadow: [BoxShadow(color: SP.ink.withValues(alpha: 0.8), blurRadius: 16)],
                               ),
                             ),
                           ),
@@ -265,7 +265,7 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
               ),
               const SizedBox(height: 22),
               if (_error == null) ...[
-                const SizedBox(width: 30, height: 30, child: CircularProgressIndicator(color: SP.orange, strokeWidth: 3)),
+                const SizedBox(width: 30, height: 30, child: CircularProgressIndicator(color: SP.ink, strokeWidth: 3)),
                 const SizedBox(height: 14),
                 Text(_phases[_phase], style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
               ] else ...[

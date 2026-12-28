@@ -48,7 +48,10 @@ class _DescribeScreenState extends State<DescribeScreen> {
         };
         part = part.substring(m.end);
       }
-      part = part.replaceAll(RegExp(r'\b(slice|slices|cup|cups|bowl|plate|piece|pieces|of|glass)\b'), ' ');
+      part = part.replaceAll(
+        RegExp(r'\b(a|an|the|some|my|of|large|small|medium|big|slice|slices|cup|cups|bowl|bowls|plate|plates|piece|pieces|glass|glasses|serving|servings)\b'),
+        ' ',
+      );
       final hits = Foods.search(part);
       if (hits.isNotEmpty) out.add(hits.first.item(portions: n));
     }

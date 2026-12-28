@@ -4,6 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spoonly/ai.dart';
 import 'package:spoonly/app_state.dart';
 import 'package:spoonly/demo.dart';
 import 'package:spoonly/main.dart';
@@ -41,9 +42,10 @@ void main() {
   testWidgets('pictures', (t) async {
     final app = await setup(t);
     await show(t, app, const HomeScreen(), 'home');
-    await show(t, app, const HomeScreen(tab: 1), 'progress');
-    await show(t, app, const HomeScreen(tab: 2), 'settings');
-    final b = Demo.bowl();
+    await show(t, app, const HomeScreen(tab: 2), 'progress');
+    await show(t, app, const HomeScreen(tab: 3), 'settings');
+    await show(t, app, const HomeScreen(tab: 1), 'recipes');
+    final b = MealAi.fromSeen(Demo.seenBowl);
     final meal = Meal(id: 'x', at: DateTime.now(), title: b.title, items: b.items, source: MealSource.photo, note: b.note);
     await show(t, app, MealScreen(meal: meal, isNew: true, confidence: 'high'), 'meal');
     await show(t, app, const Scaffold(body: SizedBox.expand(child: DemoPlate())), 'plate');

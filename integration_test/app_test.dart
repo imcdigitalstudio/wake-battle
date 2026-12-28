@@ -82,6 +82,12 @@ void main() {
     await t.pageBack();
     await wait(t);
 
+    await tap(t, 'tab_recipes');
+    await snap('08_recipes');
+    await tap(t, 'recipe_yogurt_bowl');
+    await snap('08b_recipe');
+    await t.pageBack();
+    await wait(t);
     await tap(t, 'tab_progress');
     await snap('08_progress');
     await tap(t, 'tab_settings');

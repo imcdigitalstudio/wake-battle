@@ -7,6 +7,7 @@ import 'package:spoonly/models.dart';
 import 'package:spoonly/plan.dart';
 import 'package:spoonly/screens/describe_screen.dart';
 import 'package:spoonly/store.dart';
+import 'package:spoonly/vision.dart';
 
 void main() {
   test('plan: woman losing weight gets a sensible target', () {
@@ -118,5 +119,39 @@ void main() {
   test('units', () {
     expect(Units.height(180.34, true), "5' 11\"");
     expect(Units.weight(100, true, digits: 0), '220 lb');
+  });
+
+  test('free photo AI: Vision words become foods with a normal serving', () {
+    final e = MealAi.fromSeen(const [
+      Seen('food', 0.95),
+      Seen('pizza', 0.81),
+      Seen('baked_goods', 0.4),
+      Seen('salad', 0.12),
+      Seen('cheese', 0.09),
+    ]);
+    expect(e.isFood, isTrue);
+    expect(e.items.length, 1);
+    expect(e.items.first.name, startsWith('Pizza'));
+    expect(e.confidence, 'high');
+    expect(e.alternatives.map((f) => f.name), contains('Green salad, no dressing'));
+    final two = MealAi.fromSeen(const [Seen('hamburger', 0.7), Seen('french_fries', 0.55)]);
+    expect(two.items.length, 2);
+    expect(two.title, 'Cheeseburger and french fries');
+    expect(MealAi.fromSeen(const [Seen('food', 0.9), Seen('table', 0.5)]).isFood, isFalse);
+  });
+
+  test('fix in words works without the internet', () {
+    final eggs = Foods.search('egg fried').first.item(portions: 3);
+    final toast = Foods.search('toast white').first.item();
+    final m = Meal(id: '1', at: DateTime(2026), title: 'Eggs and toast', items: [eggs, toast], source: MealSource.photo);
+    final a = MealAi.localFix(m, 'it was 2 eggs, not 3');
+    expect(a.items.first.grams, closeTo(92, 0.5));
+    final b = MealAi.localFix(m, 'no toast');
+    expect(b.items.length, 1);
+    final c = MealAi.localFix(m, 'double the toast');
+    expect(c.items[1].kcal, closeTo(toast.kcal * 2, 0.01));
+    expect(() => MealAi.localFix(m, 'hello'), throwsA(isA<AiFailed>()));
+    final one = Meal(id: '2', at: DateTime(2026), title: 'Pizza', items: [Foods.search('pizza').first.item()], source: MealSource.photo);
+    expect(MealAi.localFix(one, 'it was a salad').items.first.name, contains('salad'));
   });
 }

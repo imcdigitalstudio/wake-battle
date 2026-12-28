@@ -102,11 +102,14 @@ void main() {
     await tapKey(t, 'portion_done');
     final after = int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!);
     expect(after, lessThan(before));
+    // Saving meals is a Pro feature.
     await tapKey(t, 'save_too');
+    expect(find.text('Save meals with Pro'), findsOneWidget);
+    await tapKey(t, 'paywall_close');
     await tapKey(t, 'meal_log');
     expect(find.text('Burger and fries'), findsOneWidget);
     expect(app.meals.length, 1);
-    expect(app.store.savedMeals.length, 1);
+    expect(app.store.savedMeals, isEmpty);
     expect(app.store.aiLeft, AppStore.freeAiPerDay - 1);
     final left = int.parse((t.widget(find.byKey(const Key('kcal_left'))) as Text).data!);
     expect(left, app.targets.kcal - after);
@@ -143,7 +146,7 @@ void main() {
     await tapKey(t, 'add_describe');
     await t.enterText(find.byKey(const Key('describe_field')), 'pizza');
     await tapKey(t, 'describe_go');
-    expect(find.text('You used your 3 free AI scans today'), findsOneWidget);
+    expect(find.text('You used your 3 free photo scans today'), findsOneWidget);
   });
 
   testWidgets('progress and settings show the plan', (t) async {
@@ -170,5 +173,26 @@ void main() {
     await t.enterText(find.byKey(const Key('target_0')), '1800');
     await tapKey(t, 'targets_save');
     expect(app.targets.kcal, 1800);
+  });
+
+  testWidgets('recipes: free ones open, the rest show Pro', (t) async {
+    await t.runAsync(loadFonts);
+    t.view.physicalSize = const Size(1170, 2532);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final app = await makeApp(onboarded: true);
+    await t.pumpWidget(SpoonlyApp(app: app));
+    await t.pumpAndSettle();
+    await tapKey(t, 'tab_recipes');
+    await tapKey(t, 'recipe_yogurt_bowl');
+    expect(find.text('Ingredients'), findsOneWidget);
+    await tapKey(t, 'recipe_log');
+    await tapKey(t, 'meal_log');
+    expect(app.meals.single.kcal, 320);
+    await t.drag(find.byType(CustomScrollView), const Offset(0, 1500));
+    await t.pumpAndSettle();
+    await tapKey(t, 'tag_Breakfast');
+    await tapKey(t, 'recipe_pb_smoothie');
+    expect(find.text('Unlock all recipes'), findsOneWidget);
   });
 }
