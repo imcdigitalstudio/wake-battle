@@ -148,6 +148,14 @@ class SettingsScreen extends StatelessWidget {
                     app.changed();
                   },
                 ),
+                if (app.ai.url.isNotEmpty)
+                  _SwitchRow(
+                    k: 'set_online_ai',
+                    icon: Icons.auto_awesome_rounded,
+                    title: 'Online AI scan (Google Gemini)',
+                    value: app.store.onlineAi != false,
+                    onChanged: (v) => app.setOnlineAi(v),
+                  ),
                 _SwitchRow(
                   k: 'set_halal',
                   icon: Icons.verified_rounded,

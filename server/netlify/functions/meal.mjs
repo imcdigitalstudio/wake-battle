@@ -14,6 +14,8 @@ Rules:
 - "title" is a short, plain name for the whole meal, like "Chicken rice bowl".
 - confidence: "high" when foods and portions are clear, "medium" when portions are hard to judge, "low" when the photo is unclear.
 - note: one short helpful sentence for the user, for example what you assumed. No medical advice.
+- "count" is how many pieces of that food there are when it comes in pieces (6 chicken pieces, 2 chapatis, 3 eggs, 12 fries is NOT pieces: use 1). Use 1 for things like rice, curry or salad.
+- If the photo is too blurry or dark to tell what the food is, set blurry to true, is_food to true if you think it is food, and items to [].
 - If there is no food or drink, set is_food to false and items to [].
 - Never describe or identify people.`;
 
@@ -21,6 +23,7 @@ const SCHEMA = {
   type: 'object',
   properties: {
     is_food: { type: 'boolean' },
+    blurry: { type: 'boolean' },
     title: { type: 'string' },
     confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
     note: { type: 'string' },
@@ -31,6 +34,7 @@ const SCHEMA = {
         properties: {
           name: { type: 'string' },
           portion: { type: 'string' },
+          count: { type: 'integer' },
           grams: { type: 'number' },
           kcal: { type: 'number' },
           protein: { type: 'number' },
@@ -41,7 +45,7 @@ const SCHEMA = {
       },
     },
   },
-  required: ['is_food', 'title', 'confidence', 'note', 'items'],
+  required: ['is_food', 'blurry', 'title', 'confidence', 'note', 'items'],
 };
 
 const json = (status, body) =>
@@ -49,10 +53,12 @@ const json = (status, body) =>
 
 export default async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'POST only' });
+  // An extra lock, only if APP_KEY is set on the site. The real money guard
+  // is the monthly spending limit on the Google AI account.
   const appKey = process.env.APP_KEY || '';
-  if (!appKey || req.headers.get('x-app-key') !== appKey) return json(401, { error: 'bad key' });
+  if (appKey && req.headers.get('x-app-key') !== appKey) return json(401, { error: 'bad key' });
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return json(500, { error: 'server not set up' });
+  if (!apiKey) return json(503, { error: 'not set up' });
 
   let body;
   try {
@@ -79,40 +85,73 @@ export default async (req) => {
     return json(400, { error: 'send image, text or fix' });
   }
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM }] },
-      contents: [{ role: 'user', parts }],
-      generationConfig: {
-        temperature: 0,
-        responseMimeType: 'application/json',
-        responseSchema: SCHEMA,
-      },
-    }),
-  });
-  if (res.status === 429) return json(429, { error: 'busy' });
-  if (!res.ok) return json(502, { error: 'ai error', status: res.status });
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+  const ask = async () => {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: 'application/json',
+          responseSchema: SCHEMA,
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      }),
+    });
+    if (res.status === 429) return { status: 429, body: { error: 'busy' } };
+    if (!res.ok) return { status: 502, body: { error: 'ai error', status: res.status } };
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+    const out = clean(text);
+    return out ? { status: 200, body: out } : { status: 502, body: { error: 'bad ai answer' } };
+  };
+
+  // A wrong-shaped answer gets one more try, then the app is told.
+  let r = await ask();
+  if (r.status === 502) r = await ask();
+  return json(r.status, r.body);
+};
+
+/** Checks Flash's answer has the fixed shape and sane numbers. Null if not. */
+export function clean(text) {
+  let out;
   try {
-    const out = JSON.parse(text);
-    // Keep numbers sane.
-    out.items = (out.items || [])
-      .filter((i) => i && i.name)
-      .slice(0, 20)
-      .map((i) => ({
-        name: String(i.name).slice(0, 60),
-        portion: String(i.portion || '').slice(0, 40),
-        grams: Math.max(0, Math.min(3000, Number(i.grams) || 0)),
-        kcal: Math.max(0, Math.min(5000, Number(i.kcal) || 0)),
-        protein: Math.max(0, Math.min(400, Number(i.protein) || 0)),
-        carbs: Math.max(0, Math.min(800, Number(i.carbs) || 0)),
-        fat: Math.max(0, Math.min(400, Number(i.fat) || 0)),
-      }));
-    return json(200, out);
+    out = JSON.parse(text);
   } catch {
-    return json(502, { error: 'bad ai answer' });
+    return null;
   }
+  if (!out || typeof out !== 'object' || typeof out.is_food !== 'boolean' || !Array.isArray(out.items)) return null;
+  const n = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
+  const items = out.items
+    .filter((i) => i && typeof i.name === 'string' && i.name.trim())
+    .slice(0, 20)
+    .map((i) => ({
+      name: i.name.trim().slice(0, 60),
+      portion: String(i.portion || '').slice(0, 40),
+      count: Math.max(1, Math.min(50, Math.round(Number(i.count) || 1))),
+      grams: n(i.grams, 3000),
+      kcal: n(i.kcal, 5000),
+      protein: n(i.protein, 400),
+      carbs: n(i.carbs, 800),
+      fat: n(i.fat, 400),
+    }));
+  if (out.is_food && !out.blurry && items.length === 0) return null;
+  return {
+    is_food: out.is_food,
+    blurry: out.blurry === true,
+    title: String(out.title || '').slice(0, 80),
+    confidence: ['high', 'medium', 'low'].includes(out.confidence) ? out.confidence : 'medium',
+    note: String(out.note || '').slice(0, 200),
+    items,
+  };
+}
+
+// Served at /api/meal. Each phone can scan at most 30 times a minute, so a
+// runaway loop or a stranger can't burn the monthly AI budget fast.
+export const config = {
+  path: '/api/meal',
+  method: 'POST',
+  rateLimit: { windowLimit: 30, windowSize: 60, aggregateBy: ['ip', 'domain'] },
 };

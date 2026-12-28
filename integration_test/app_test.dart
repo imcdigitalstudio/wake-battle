@@ -1,4 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:spoonly/ai.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,6 +61,17 @@ void main() {
     await wait(t, 2500);
     expect(find.text('Check your meal'), findsOneWidget);
     await snap('04_meal');
+    // Each food has its own size and piece buttons.
+    final kcal0 = int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!);
+    await t.scrollUntilVisible(find.byKey(const Key('size_0_l')), 200, scrollable: find.byType(Scrollable).first);
+    await tap(t, 'size_0_l', 600);
+    await tap(t, 'more_0', 600);
+    final kcal1 = int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!);
+    expect(kcal1, greaterThan(kcal0));
+    await snap('04b_sizes');
+    await tap(t, 'less_0', 600);
+    await tap(t, 'size_0_m', 600);
+    expect(int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!), closeTo(kcal0, 1));
     await t.scrollUntilVisible(find.byKey(const Key('item_1')), 200, scrollable: find.byType(Scrollable).first);
     await wait(t, 500);
     await tap(t, 'item_1', 1000);
@@ -139,5 +155,29 @@ void main() {
       expect(foods, isNotEmpty, reason: 'no food for $name; Vision saw: $labels');
       debugPrint('PHOTO $name -> $foods');
     }
+
+    // The Flash scan with made-up server answers, on a real iPhone system.
+    final bowl = (await rootBundle.load('assets/demo/bowl.jpg')).buffer.asUint8List();
+    MealAi flash(int status, Object body) => MealAi(
+      url: 'https://test.example/api',
+      sample: false,
+      client: MockClient((_) async => http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'})),
+    );
+    final good = await flash(200, {
+      'is_food': true, 'blurry': false, 'title': 'Chicken rice bowl', 'confidence': 'high', 'note': '',
+      'items': [
+        {'name': 'Chicken breast', 'portion': '5 pieces', 'count': 5, 'grams': 150, 'kcal': 248, 'protein': 46, 'carbs': 0, 'fat': 5},
+        {'name': 'Brown rice', 'portion': '1 cup', 'count': 1, 'grams': 195, 'kcal': 218, 'protein': 5, 'carbs': 45, 'fat': 2},
+      ],
+    }).photo(bowl);
+    expect(good.items.length, 2);
+    expect(good.items.first.count, 5);
+    // Server down or monthly limit reached: the free iPhone scan answers.
+    final down = await flash(503, {'error': 'not set up'}).photo(bowl);
+    expect(down.items, isNotEmpty, reason: 'phone scan fallback');
+    expect(down.note, contains('quick scan'));
+    final blurry = await flash(200, {'is_food': true, 'blurry': true, 'title': '', 'confidence': 'low', 'note': '', 'items': []}).photo(bowl);
+    expect(blurry.blurry, isTrue);
+    debugPrint('FLASH OK ${good.title}; fallback -> ${down.items.map((i) => i.name).join(', ')}');
   });
 }

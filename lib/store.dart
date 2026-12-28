@@ -22,6 +22,11 @@ class AppStore {
   set proCached(bool v) => _p.setBool('pro', v);
 
   /// Show the halal check on packaged foods (off unless the user turns it on).
+  /// Did the user agree to send meal photos and words to the online AI?
+  /// Null until they are asked once.
+  bool? get onlineAi => _p.getBool('online_ai');
+  set onlineAi(bool? v) => v == null ? _p.remove('online_ai') : _p.setBool('online_ai', v);
+
   bool get halalCheck => _p.getBool('halal') ?? false;
   set halalCheck(bool v) => _p.setBool('halal', v);
 

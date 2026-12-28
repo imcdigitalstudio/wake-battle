@@ -15,7 +15,7 @@ import 'helpers.dart';
 class FakeAi extends MealAi {
   int calls = 0;
   @override
-  bool get ready => true;
+  bool get ready => online;
   @override
   Future<MealEstimate> photo(Uint8List jpeg, {String hint = ''}) async => Demo.bowl();
   @override
@@ -28,8 +28,8 @@ class FakeAi extends MealAi {
   Future<MealEstimate> fix(Meal meal, String correction) async => Demo.fixEstimate(meal, correction);
 }
 
-Future<AppState> makeApp({bool onboarded = false}) async {
-  SharedPreferences.setMockInitialValues({if (onboarded) 'onboarded': true});
+Future<AppState> makeApp({bool onboarded = false, bool? onlineAi = true}) async {
+  SharedPreferences.setMockInitialValues({if (onboarded) 'onboarded': true, 'online_ai': ?onlineAi});
   final s = await AppStore.load();
   return AppState(s, ai: FakeAi());
 }
@@ -102,12 +102,23 @@ void main() {
     await tapKey(t, 'portion_done');
     final after = int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!);
     expect(after, lessThan(before));
-    // A large plate counts more, and Medium goes back.
-    await tapKey(t, 'size_large');
-    final large = int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!);
-    expect(large, closeTo(after * 1.4, 2));
-    await tapKey(t, 'size_medium');
-    expect(int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!), closeTo(after, 1));
+    int total() => int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!);
+    int count(int i) => int.parse((t.widget(find.byKey(Key('count_$i'))) as Text).data!);
+    // Each food has its own size: a large serving of fries counts more.
+    const fries = 1;
+    await tapKey(t, 'size_${fries}_l');
+    final large = total();
+    expect(large, greaterThan(after));
+    await tapKey(t, 'size_${fries}_m');
+    expect(total(), closeTo(after, 1));
+    // One more piece, then back.
+    expect(count(fries), 1);
+    await tapKey(t, 'more_$fries');
+    expect(count(fries), 2);
+    expect(total(), greaterThan(after));
+    await tapKey(t, 'less_$fries');
+    expect(count(fries), 1);
+    expect(total(), closeTo(after, 1));
     // Saving meals is a Pro feature.
     await tapKey(t, 'save_too');
     expect(find.text('Save meals with Pro'), findsOneWidget);
@@ -116,7 +127,7 @@ void main() {
     expect(find.text('Burger and fries'), findsOneWidget);
     expect(app.meals.length, 1);
     expect(app.store.savedMeals, isEmpty);
-    expect(app.store.aiLeft, AppStore.freeAiPerDay - 1);
+    expect(app.store.aiLeft, AppStore.freeAiPerDay); // typing is free
     final left = int.parse((t.widget(find.byKey(const Key('kcal_left'))) as Text).data!);
     expect(left, app.targets.kcal - after);
     // Open it again and delete it.
@@ -147,12 +158,52 @@ void main() {
     await tapKey(t, 'food_Banana');
     await tapKey(t, 'meal_log');
     expect(app.meals.single.kcal.round(), 105);
-    // Out of free AI scans: describing shows the Pro screen.
+    // Out of free photo scans: the camera shows the Pro screen.
+    await tapKey(t, 'add_food');
+    await tapKey(t, 'add_camera');
+    expect(find.text('You used your 3 free photo scans today'), findsOneWidget);
+    await tapKey(t, 'paywall_close');
+    // Typing a meal stays free with no daily limit.
     await tapKey(t, 'add_food');
     await tapKey(t, 'add_describe');
     await t.enterText(find.byKey(const Key('describe_field')), 'pizza');
     await tapKey(t, 'describe_go');
-    expect(find.text('You used your 3 free photo scans today'), findsOneWidget);
+    expect(find.text('Check your meal'), findsOneWidget);
+  });
+
+  testWidgets('the online AI asks once, and Settings can change it', (t) async {
+    await t.runAsync(loadFonts);
+    t.view.physicalSize = const Size(1170, 2532);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final app = await makeApp(onboarded: true, onlineAi: null);
+    final ai = app.ai as FakeAi;
+    await t.pumpWidget(SpoonlyApp(app: app));
+    await t.pumpAndSettle();
+    await tapKey(t, 'add_food');
+    await tapKey(t, 'add_describe');
+    await t.enterText(find.byKey(const Key('describe_field')), 'banana');
+    await tapKey(t, 'describe_go');
+    expect(find.byKey(const Key('online_ai_dialog')), findsOneWidget);
+    await tapKey(t, 'online_ai_no');
+    expect(app.store.onlineAi, isFalse);
+    expect(ai.online, isFalse);
+    // Phone only: the food list answers, the online AI is not called.
+    expect(find.text('Check your meal'), findsOneWidget);
+    expect(ai.calls, 0);
+    await tapKey(t, 'meal_log');
+    // Not asked again.
+    await tapKey(t, 'add_food');
+    await tapKey(t, 'add_describe');
+    await t.enterText(find.byKey(const Key('describe_field')), 'apple');
+    await tapKey(t, 'describe_go');
+    expect(find.byKey(const Key('online_ai_dialog')), findsNothing);
+    await tapKey(t, 'meal_log');
+    // Turn it on in Settings.
+    await tapKey(t, 'tab_settings');
+    await tapKey(t, 'set_online_ai');
+    expect(app.store.onlineAi, isTrue);
+    expect(ai.online, isTrue);
   });
 
   testWidgets('progress and settings show the plan', (t) async {

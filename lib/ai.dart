@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'demo.dart';
+import 'dish_map.dart';
 import 'foods.dart';
 import 'models.dart';
 import 'vision.dart';
@@ -16,8 +17,12 @@ class MealEstimate {
     this.confidence = 'medium',
     this.note = '',
     this.isFood = true,
+    this.blurry = false,
     this.alternatives = const [],
   });
+
+  /// The photo was too blurry or dark to read.
+  final bool blurry;
   final String title;
 
   /// Other foods the photo might be, for a one-tap swap.
@@ -33,6 +38,7 @@ class MealEstimate {
       if (raw is! Map) continue;
       final m = raw.cast<String, dynamic>();
       double n(String k) => (m[k] is num) ? (m[k] as num).toDouble() : double.tryParse('${m[k]}') ?? 0;
+      final count = n('count').round().clamp(1, 50);
       final name = '${m['name'] ?? ''}'.trim();
       if (name.isEmpty) continue;
       items.add(
@@ -44,22 +50,91 @@ class MealEstimate {
           carbs: n('carbs'),
           fat: n('fat'),
           portion: '${m['portion'] ?? ''}',
+          count: count,
         ),
       );
     }
+    final blurry = j['blurry'] == true && items.isEmpty;
+    final isFood = j['is_food'] != false && items.isNotEmpty;
     return MealEstimate(
       title: '${j['title'] ?? (items.isNotEmpty ? items.first.name : 'Meal')}',
-      items: items,
+      items: [for (final i in items) checkItem(i)],
       confidence: '${j['confidence'] ?? 'medium'}',
       note: '${j['note'] ?? ''}',
-      isFood: j['is_food'] != false && items.isNotEmpty,
+      isFood: isFood,
+      blurry: blurry,
+      alternatives: isFood ? const [] : MealAi.popular(),
     );
+  }
+
+  /// Checks one food from the online AI against Spoonly's own list.
+  /// Calories must fit the protein, carbs and fat. When the food is in our
+  /// list and its calories for those grams are far off (more than double or
+  /// less than half), our list's numbers for the same grams are used.
+  static FoodItem checkItem(FoodItem i) {
+    var it = i;
+    final fromMacros = it.protein * 4 + it.carbs * 4 + it.fat * 9;
+    if (fromMacros > 20 && (it.kcal - fromMacros).abs() > fromMacros * 0.3) {
+      it = FoodItem(
+        name: it.name,
+        grams: it.grams,
+        kcal: fromMacros,
+        protein: it.protein,
+        carbs: it.carbs,
+        fat: it.fat,
+        portion: it.portion,
+        count: it.count,
+      );
+    }
+    final base = listMatch(it.name);
+    if (base == null || it.grams <= 0 || base.kcal <= 0) return it;
+    final per100 = it.kcal / it.grams * 100;
+    if (per100 > base.kcal * 2 || per100 < base.kcal / 2) {
+      final k = it.grams / 100;
+      return FoodItem(
+        name: it.name,
+        grams: it.grams,
+        kcal: base.kcal * k,
+        protein: base.p * k,
+        carbs: base.c * k,
+        fat: base.f * k,
+        portion: it.portion,
+        count: it.count,
+      );
+    }
+    return it;
+  }
+
+  /// A food in our list (or a dish the photo model knows) with the same
+  /// name, or null. Only sure matches count: every word of our name must be
+  /// in theirs, so "rice" never matches "rice pudding".
+  static BaseFood? listMatch(String name) {
+    String norm(String x) => x.toLowerCase().replaceAll(RegExp(r'[^a-z ]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final n = norm(name);
+    if (n.isEmpty) return null;
+    final words = n.split(' ').toSet();
+    for (final f in Foods.all) {
+      final fn = norm(f.name.split(',').first);
+      if (fn == n) return f;
+    }
+    for (final f in Foods.search(name).take(3)) {
+      final fw = norm(f.name.split(',').first).split(' ');
+      if (fw.length >= words.length - 1 && fw.every(words.contains)) return f;
+    }
+    for (final e in dishKindOf.entries) {
+      if (norm(e.key) == n && e.value != 'mixed_dish') return FoodVision.dishFood(e.key);
+    }
+    return null;
   }
 }
 
 class AiNotReady implements Exception {}
 
 class AiOffline implements Exception {}
+
+/// The online AI could not answer right now (busy, monthly limit reached,
+/// not set up yet, or a broken answer twice). The app falls back.
+class AiDown implements Exception {}
 
 class AiFailed implements Exception {
   AiFailed(this.message);
@@ -68,29 +143,57 @@ class AiFailed implements Exception {
 
 /// Counts a meal from a photo or words.
 ///
-/// By default it uses the iPhone's own free image AI (Apple Vision) and the
-/// built-in food list: no internet, no cost, the photo stays on the phone.
-/// A bigger AI on a server can be switched on later with
-/// --dart-define=AI_URL=https://your-site/api --dart-define=APP_KEY=...
+/// Photos go to Google's Gemini Flash through Spoonly's own small server
+/// (the AI key stays there). When that can't answer (no internet, busy,
+/// monthly limit reached) the iPhone's own free scan runs instead, so the
+/// app always works. Change the server with --dart-define=AI_URL=...
 class MealAi {
-  MealAi({http.Client? client}) : _client = client ?? http.Client();
+  MealAi({http.Client? client, String? url, bool? sample}) : _client = client ?? http.Client(), url = url ?? defaultUrl, sample = sample ?? demo;
+
+  /// Demo builds show a sample meal instead of scanning.
+  final bool sample;
+
+  /// False when the user chose the phone scan only, in Settings.
+  bool online = true;
+
+  bool get _useServer => url.isNotEmpty && online;
   final http.Client _client;
 
-  static const url = String.fromEnvironment('AI_URL');
+  static const defaultUrl = String.fromEnvironment('AI_URL', defaultValue: 'https://spoonly-ai.netlify.app/api');
+  final String url;
   static const appKey = String.fromEnvironment('APP_KEY');
   static const demo = bool.fromEnvironment('DEMO');
 
   /// True when typed meals and fixes go to the server AI.
-  bool get ready => url.isNotEmpty;
+  bool get ready => _useServer;
 
   /// Photos always work: on the phone, or on the server when one is set.
-  bool get canPhoto => demo || url.isNotEmpty || FoodVision.available;
+  bool get canPhoto => sample || _useServer || FoodVision.available;
 
   Future<MealEstimate> photo(Uint8List jpeg, {String hint = ''}) async {
     // Demo builds have no camera: pretend Vision saw a chicken rice bowl.
-    if (demo) return fromSeen(Demo.seenBowl);
-    if (url.isEmpty) return onPhone(jpeg);
-    return _post({'image': base64Encode(jpeg), 'mime': 'image/jpeg', if (hint.isNotEmpty) 'hint': hint});
+    if (sample) return fromSeen(Demo.seenBowl);
+    if (!_useServer) return onPhone(jpeg);
+    try {
+      return await _post({'image': base64Encode(jpeg), 'mime': 'image/jpeg', if (hint.isNotEmpty) 'hint': hint});
+    } on AiOffline {
+      return _backup(jpeg, 'No internet, so this is the quick scan on your phone. Please check the foods.');
+    } on AiDown {
+      return _backup(jpeg, 'The full scan is busy, so this is the quick scan on your phone. Please check the foods.');
+    }
+  }
+
+  Future<MealEstimate> _backup(Uint8List jpeg, String note) async {
+    if (!FoodVision.available) throw AiOffline();
+    final est = await onPhone(jpeg);
+    return MealEstimate(
+      title: est.title,
+      items: est.items,
+      confidence: est.confidence,
+      isFood: est.isFood,
+      alternatives: est.alternatives,
+      note: est.isFood ? note : est.note,
+    );
   }
 
   /// The free way: Apple Vision names the foods, our list gives the numbers
@@ -136,17 +239,29 @@ class MealAi {
       title: title,
       items: items,
       confidence: t >= 0.5 ? 'high' : (t >= 0.25 ? 'medium' : 'low'),
-      note: 'Counted for one normal serving. Pick Small or Large if yours was different.',
+      note: 'Counted for one normal serving. Use S, M, L or + and − on each food if yours was different.',
       alternatives: alts,
     );
   }
 
   /// Common meals, shown as quick picks when the guess is wrong.
   static List<BaseFood> popular() => [
-        for (final q in ['cheeseburger', 'pizza cheese', 'chicken biryani', 'white rice', 'chicken sandwich', 'roti',
-          'chicken curry', 'fried rice', 'green salad', 'pasta', 'scrambled eggs', 'french fries'])
-          ...Foods.search(q).take(1),
-      ];
+    for (final q in [
+      'chicken burger',
+      'pizza cheese',
+      'chicken biryani',
+      'white rice',
+      'chicken sandwich',
+      'roti',
+      'chicken curry',
+      'fried rice',
+      'green salad',
+      'pasta',
+      'scrambled eggs',
+      'french fries',
+    ])
+      ...Foods.search(q).take(1),
+  ];
 
   Future<MealEstimate> describe(String text) async {
     return _post({'text': text});
@@ -154,10 +269,23 @@ class MealAi {
 
   /// Asks again with the user's correction, e.g. "it was 2 eggs, not 3".
   Future<MealEstimate> fix(Meal meal, String correction) async {
-    if (url.isEmpty) return localFix(meal, correction);
+    if (!_useServer) return localFix(meal, correction);
+    try {
+      return await _sendFix(meal, correction);
+    } on AiOffline {
+      return localFix(meal, correction);
+    } on AiDown {
+      return localFix(meal, correction);
+    }
+  }
+
+  Future<MealEstimate> _sendFix(Meal meal, String correction) {
     return _post({
       'fix': correction,
-      'previous': {'title': meal.title, 'items': meal.items.map((i) => {'name': i.name, 'grams': i.grams, 'portion': i.portion}).toList()},
+      'previous': {
+        'title': meal.title,
+        'items': meal.items.map((i) => {'name': i.name, 'grams': i.grams, 'portion': i.portion}).toList(),
+      },
     });
   }
 
@@ -201,7 +329,7 @@ class MealAi {
       } else if (RegExp(r'\b(triple|three times)\b').hasMatch(c)) {
         f = 3;
       } else if (n != null) {
-        f = double.parse(n[1]!) / base;
+        f = double.parse(n[1]!) / (it.count > 1 ? it.count : base);
       } else if (RegExp(r'\b(more|bigger|large|big)\b').hasMatch(c)) {
         f = 1.5;
       } else if (RegExp(r'\b(less|smaller|small|little)\b').hasMatch(c)) {
@@ -210,31 +338,29 @@ class MealAi {
         throw AiFailed('Tap the food in the list to change it.');
       }
       if (f <= 0 || f > 20) throw AiFailed('Tap the food in the list to change it.');
-      items[i] = it.scaled(f);
+      // "it was 2 eggs" on 3 eggs: 2 pieces, so + and - keep working.
+      final pieces = f * it.count;
+      items[i] = it.count > 1 && pieces >= 1 && pieces == pieces.roundToDouble() ? it.withCount(pieces.round()) : it.scaled(f);
     }
     return MealEstimate(title: meal.title, items: items, confidence: 'high');
   }
 
   Future<MealEstimate> _post(Map<String, dynamic> body) async {
-    if (url.isEmpty) throw AiNotReady();
+    if (!_useServer) throw AiNotReady();
     http.Response res;
     try {
       res = await _client
-          .post(
-            Uri.parse('$url/meal'),
-            headers: {'content-type': 'application/json', 'x-app-key': appKey},
-            body: jsonEncode(body),
-          )
+          .post(Uri.parse('$url/meal'), headers: {'content-type': 'application/json', 'x-app-key': appKey}, body: jsonEncode(body))
           .timeout(const Duration(seconds: 40));
     } catch (_) {
       throw AiOffline();
     }
-    if (res.statusCode == 429) throw AiFailed('Too many scans right now. Please try again in a minute.');
-    if (res.statusCode != 200) throw AiFailed('Could not read the meal. Please try again.');
+    if (res.statusCode == 413) throw AiFailed('This photo is too big. Please try again.');
+    if (res.statusCode != 200) throw AiDown();
     try {
       return MealEstimate.fromJson(jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
     } catch (_) {
-      throw AiFailed('Could not read the meal. Please try again.');
+      throw AiDown();
     }
   }
 }

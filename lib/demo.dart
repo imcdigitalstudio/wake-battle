@@ -61,7 +61,7 @@ class Demo {
       return MealEstimate(
         title: 'Burger and fries',
         confidence: 'high',
-        items: [Foods.search('cheeseburger').first.item(), Foods.search('french fries').first.item(), Foods.search('soda cola').first.item()],
+        items: [Foods.search('chicken burger').first.item(), Foods.search('french fries').first.item(), Foods.search('soda cola').first.item()],
       );
     }
     if (t.contains('pizza')) {

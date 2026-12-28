@@ -30,21 +30,58 @@ class AddFlow {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(width: 40, height: 5, decoration: BoxDecoration(color: SP.line, borderRadius: BorderRadius.circular(10))),
+              Container(
+                width: 40,
+                height: 5,
+                decoration: BoxDecoration(color: SP.line, borderRadius: BorderRadius.circular(10)),
+              ),
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Expanded(child: _Big(k: 'add_camera', icon: Icons.photo_camera_rounded, title: 'Snap food', sub: 'AI counts it', hot: true, onTap: () => Navigator.pop(c, 'camera'))),
+                  Expanded(
+                    child: _Big(
+                      k: 'add_camera',
+                      icon: Icons.photo_camera_rounded,
+                      title: 'Snap food',
+                      sub: 'AI counts it',
+                      hot: true,
+                      onTap: () => Navigator.pop(c, 'camera'),
+                    ),
+                  ),
                   const SizedBox(width: 10),
-                  Expanded(child: _Big(k: 'add_barcode', icon: Icons.qr_code_scanner_rounded, title: 'Barcode', sub: 'Packaged food', onTap: () => Navigator.pop(c, 'barcode'))),
+                  Expanded(
+                    child: _Big(
+                      k: 'add_barcode',
+                      icon: Icons.qr_code_scanner_rounded,
+                      title: 'Barcode',
+                      sub: 'Packaged food',
+                      onTap: () => Navigator.pop(c, 'barcode'),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(child: _Big(k: 'add_describe', icon: Icons.edit_note_rounded, title: 'Describe it', sub: 'Type what you ate', onTap: () => Navigator.pop(c, 'describe'))),
+                  Expanded(
+                    child: _Big(
+                      k: 'add_describe',
+                      icon: Icons.edit_note_rounded,
+                      title: 'Describe it',
+                      sub: 'Type what you ate',
+                      onTap: () => Navigator.pop(c, 'describe'),
+                    ),
+                  ),
                   const SizedBox(width: 10),
-                  Expanded(child: _Big(k: 'add_search', icon: Icons.search_rounded, title: 'Search', sub: 'Foods and my meals', onTap: () => Navigator.pop(c, 'search'))),
+                  Expanded(
+                    child: _Big(
+                      k: 'add_search',
+                      icon: Icons.search_rounded,
+                      title: 'Search',
+                      sub: 'Foods and my meals',
+                      onTap: () => Navigator.pop(c, 'search'),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -77,6 +114,8 @@ class AddFlow {
     final app = AppScope.of(context);
     if (!await app.canUseAi(context)) return;
     if (!context.mounted) return;
+    await app.askOnlineAi(context);
+    if (!context.mounted) return;
     Uint8List? bytes;
     String path = '';
     if (!AppState.demo) {
@@ -97,7 +136,11 @@ class AddFlow {
       path = await _keep(bytes);
     }
     if (!context.mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnalyzingScreen(bytes: bytes, path: path)));
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AnalyzingScreen(bytes: bytes, path: path),
+      ),
+    );
   }
 
   /// Saves the photo in the app's own folder so the meal keeps its picture.
@@ -131,15 +174,16 @@ class _Big extends StatelessWidget {
     child: Container(
       height: 118,
       padding: const EdgeInsets.all(16),
-      decoration: hot
-          ? BoxDecoration(gradient: SP.gradient, borderRadius: BorderRadius.circular(24))
-          : SP.card(radius: 24),
+      decoration: hot ? BoxDecoration(gradient: SP.gradient, borderRadius: BorderRadius.circular(24)) : SP.card(radius: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 30, color: hot ? Colors.white : SP.ink),
           const Spacer(),
-          Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: hot ? Colors.white : SP.ink)),
+          Text(
+            title,
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: hot ? Colors.white : SP.ink),
+          ),
           Text(sub, style: TextStyle(fontSize: 13, color: hot ? Colors.white70 : SP.muted)),
         ],
       ),
@@ -193,10 +237,14 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
         if (wait > Duration.zero) await Future<void>.delayed(wait);
       }
       if (!mounted) return;
+      if (est.blurry) {
+        setState(() => _error = 'Photo is blurry, please try again.');
+        return;
+      }
       if (!est.isFood) {
         setState(() {
           _picks = est.alternatives;
-          _error = 'We could not tell which food this is. Pick it below, try again, or type it.';
+          _error = "I can't see food in this photo. Pick it below, try again, or type it.";
         });
         return;
       }
@@ -285,19 +333,24 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
               if (_error == null) ...[
                 const SizedBox(width: 30, height: 30, child: CircularProgressIndicator(color: SP.ink, strokeWidth: 3)),
                 const SizedBox(height: 14),
-                Text(_phases[_phase], style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(
+                  _phases[_phase],
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+                ),
               ] else ...[
-                Text(_error!, key: const Key('ai_error'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.4)),
+                Text(
+                  _error!,
+                  key: const Key('ai_error'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.4),
+                ),
                 if (_picks.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     alignment: WrapAlignment.center,
-                    children: [
-                      for (final f in _picks.take(8))
-                        ActionChip(label: Text(f.name.split(',').first), onPressed: () => _usePick(f)),
-                    ],
+                    children: [for (final f in _picks.take(8)) ActionChip(label: Text(f.name.split(',').first), onPressed: () => _usePick(f))],
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -349,7 +402,13 @@ class BowlPainter extends CustomPainter {
     }
     final c = Offset(size.width / 2, size.height / 2);
     final rad = math.min(size.width, size.height) * 0.42;
-    canvas.drawCircle(c + const Offset(8, 14), rad, Paint()..color = const Color(0x55000000)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18));
+    canvas.drawCircle(
+      c + const Offset(8, 14),
+      rad,
+      Paint()
+        ..color = const Color(0x55000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+    );
     canvas.drawCircle(c, rad, Paint()..color = const Color(0xFFF4F1EA));
     canvas.drawCircle(c, rad * 0.86, Paint()..color = const Color(0xFFE9E4DA));
     final inner = rad * 0.84;
@@ -375,7 +434,10 @@ class BowlPainter extends CustomPainter {
       canvas.save();
       canvas.translate(p.dx, p.dy);
       canvas.rotate(-0.55);
-      final rect = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: inner * 0.16, height: inner * 0.5), Radius.circular(inner * 0.07));
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: inner * 0.16, height: inner * 0.5),
+        Radius.circular(inner * 0.07),
+      );
       canvas.drawRRect(rect.shift(const Offset(3, 4)), Paint()..color = const Color(0x33000000));
       canvas.drawRRect(rect, Paint()..color = const Color(0xFFC98A4F));
       canvas.drawRRect(rect.deflate(inner * 0.022), Paint()..color = const Color(0xFFF1D3A8));

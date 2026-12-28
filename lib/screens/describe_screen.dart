@@ -49,7 +49,9 @@ class _DescribeScreenState extends State<DescribeScreen> {
         part = part.substring(m.end);
       }
       part = part.replaceAll(
-        RegExp(r'\b(a|an|the|some|my|of|large|small|medium|big|slice|slices|cup|cups|bowl|bowls|plate|plates|piece|pieces|glass|glasses|serving|servings)\b'),
+        RegExp(
+          r'\b(a|an|the|some|my|of|large|small|medium|big|slice|slices|cup|cups|bowl|bowls|plate|plates|piece|pieces|glass|glasses|serving|servings)\b',
+        ),
         ' ',
       );
       final hits = Foods.search(part);
@@ -64,13 +66,13 @@ class _DescribeScreenState extends State<DescribeScreen> {
     final app = AppScope.of(context);
     FocusScope.of(context).unfocus();
     MealEstimate? est;
+    await app.askOnlineAi(context);
+    if (!mounted) return;
     if (app.ai.ready) {
-      if (!await app.canUseAi(context)) return;
-      if (!mounted) return;
+      // Typing a meal is free and has no daily limit, even with the online AI.
       setState(() => _busy = true);
       try {
         est = await app.ai.describe(text);
-        app.countAi();
       } on AiFailed catch (e) {
         if (mounted) toast(context, e.message);
       } catch (_) {
@@ -90,14 +92,7 @@ class _DescribeScreenState extends State<DescribeScreen> {
       toast(context, 'We could not find those foods. Try simpler words, or use Search.');
       return;
     }
-    final meal = Meal(
-      id: app.newId(),
-      at: app.timeForNewMeal(),
-      title: title,
-      items: items,
-      source: MealSource.text,
-      note: est?.note ?? '',
-    );
+    final meal = Meal(id: app.newId(), at: app.timeForNewMeal(), title: title, items: items, source: MealSource.text, note: est?.note ?? '');
     await MealScreen.open(context, meal, isNew: true, replace: true, confidence: est?.confidence ?? '');
   }
 
@@ -123,7 +118,10 @@ class _DescribeScreenState extends State<DescribeScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text('Try one', style: TextStyle(fontWeight: FontWeight.w800, color: SP.muted)),
+          const Text(
+            'Try one',
+            style: TextStyle(fontWeight: FontWeight.w800, color: SP.muted),
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,

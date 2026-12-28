@@ -20,9 +20,13 @@ class Seen {
 class FoodVision {
   static const _ch = MethodChannel('spoonly/vision');
 
-  static bool get available => Platform.isIOS;
+  static bool get available => debugClassify != null || Platform.isIOS;
+
+  /// Tests only: a stand-in for the iPhone's own photo AI.
+  static Future<List<Seen>> Function(Uint8List jpeg)? debugClassify;
 
   static Future<List<Seen>> classify(Uint8List jpeg) async {
+    if (debugClassify != null) return debugClassify!(jpeg);
     final raw = await _ch.invokeMethod<List<dynamic>>('classify', {'image': jpeg});
     return [
       for (final r in raw ?? const [])

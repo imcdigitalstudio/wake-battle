@@ -12,7 +12,9 @@ import 'store.dart';
 class AppState extends ChangeNotifier {
   AppState(this.store, {MealAi? ai, Barcodes? barcodes})
     : ai = ai ?? MealAi(),
-      barcodes = barcodes ?? Barcodes();
+      barcodes = barcodes ?? Barcodes() {
+    this.ai.online = store.onlineAi != false;
+  }
 
   final AppStore store;
   final MealAi ai;
@@ -84,6 +86,40 @@ class AppState extends ChangeNotifier {
     if (isPro || demo || store.aiLeft > 0) return true;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaywallScreen(reason: PaywallReason.limit)));
     return isPro;
+  }
+
+  /// Asks once before the first meal goes to the online AI (Apple asks apps
+  /// to get a clear yes before sending data to an outside AI). True when the
+  /// online AI may be used now; false means the phone scan or the food list.
+  Future<bool> askOnlineAi(BuildContext context) async {
+    if (demo || ai.url.isEmpty) return false;
+    final known = store.onlineAi;
+    if (known != null) return known;
+    final yes = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (d) => AlertDialog(
+        key: const Key('online_ai_dialog'),
+        title: const Text('Use the online AI scan?'),
+        content: const Text(
+          'For the best results, Spoonly sends your meal photo or words to Google Gemini AI to count the calories. '
+          'Nothing else about you is sent. Spoonly does not keep the photo, and Google does not use it to train its AI.\n\n'
+          'You can change this any time in Settings.',
+        ),
+        actions: [
+          TextButton(key: const Key('online_ai_no'), onPressed: () => Navigator.pop(d, false), child: const Text('Phone only')),
+          TextButton(key: const Key('online_ai_yes'), onPressed: () => Navigator.pop(d, true), child: const Text('Allow')),
+        ],
+      ),
+    );
+    setOnlineAi(yes ?? false);
+    return yes ?? false;
+  }
+
+  void setOnlineAi(bool v) {
+    store.onlineAi = v;
+    ai.online = v;
+    notifyListeners();
   }
 
   void countAi() {

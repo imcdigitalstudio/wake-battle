@@ -1,12 +1,7 @@
-# Spoonly AI server. Deploy this folder to Netlify.
-# Set two environment variables on the site:
-#   GEMINI_API_KEY  your Google AI Studio key (paid tier, so photos are not used for training)
-#   APP_KEY         any long random text; put the same text in the app build (--dart-define=APP_KEY=...)
+# Spoonly AI server (Netlify). The app calls https://<site>.netlify.app/api/meal
+# Set this environment variable on the site (Site configuration > Environment variables):
+#   GEMINI_API_KEY  your Google AI Studio key, on a paid (billing) project so photos are not used for training
+# Optional: APP_KEY, any long random text; then build the app with --dart-define=APP_KEY=the same text
 [build]
   publish = "public"
   functions = "netlify/functions"
-
-[[redirects]]
-  from = "/api/meal"
-  to = "/.netlify/functions/meal"
-  status = 200

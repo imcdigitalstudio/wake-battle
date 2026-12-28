@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../ai.dart';
@@ -45,27 +46,19 @@ class _MealScreenState extends State<MealScreen> {
   bool _saveToo = false;
   late List<BaseFood> _alts = widget.alternatives;
 
-  /// How big the plate was next to one normal serving: Small, Medium, Large.
-  double _size = 1;
-  static const _sizes = [('Small', 0.7), ('Medium', 1.0), ('Large', 1.4)];
-
-  void _setSize(double v) {
-    if (v == _size) return;
-    final f = v / _size;
-    setState(() {
-      _m = _m.copyWith(items: [for (final it in _m.items) it.scaled(f)]);
-      _size = v;
-    });
-  }
-
   void _swap(BaseFood f) {
     final first = _m.items.isEmpty ? null : _m.items.first;
     final items = [f.item(), ..._m.items.skip(1)];
     setState(() {
-      _size = 1;
       _alts = [if (first != null) ...Foods.search(first.name).take(1), ..._alts.where((a) => a != f)];
       _m = _m.copyWith(items: items, title: items.length == 1 ? f.name.split(',').first : null);
     });
+  }
+
+  void _change(int i, FoodItem it) {
+    final items = [..._m.items];
+    items[i] = it;
+    _set(_m.copyWith(items: items));
   }
 
   @override
@@ -127,6 +120,8 @@ class _MealScreenState extends State<MealScreen> {
     if (text.isEmpty) return;
     final app = AppScope.of(context);
     FocusScope.of(context).unfocus();
+    await app.askOnlineAi(context);
+    if (!mounted) return;
     setState(() => _fixing = true);
     try {
       final est = await app.ai.fix(_m, text);
@@ -181,7 +176,10 @@ class _MealScreenState extends State<MealScreen> {
         title: const Text('Delete this meal?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Delete', style: TextStyle(color: SP.red))),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Delete', style: TextStyle(color: SP.red)),
+          ),
         ],
       ),
     );
@@ -202,9 +200,7 @@ class _MealScreenState extends State<MealScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.isNew ? 'Check your meal' : 'Meal'),
-        actions: [
-          if (!widget.isNew) IconButton(key: const Key('meal_delete'), onPressed: _delete, icon: const Icon(Icons.delete_outline_rounded)),
-        ],
+        actions: [if (!widget.isNew) IconButton(key: const Key('meal_delete'), onPressed: _delete, icon: const Icon(Icons.delete_outline_rounded))],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
@@ -232,7 +228,11 @@ class _MealScreenState extends State<MealScreen> {
                   children: [
                     GestureDetector(
                       onTap: _rename,
-                      child: Text(_m.title, key: const Key('meal_title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.15)),
+                      child: Text(
+                        _m.title,
+                        key: const Key('meal_title'),
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.15),
+                      ),
                     ),
                     const SizedBox(height: 6),
                     GestureDetector(
@@ -241,7 +241,10 @@ class _MealScreenState extends State<MealScreen> {
                         children: [
                           const Icon(Icons.schedule_rounded, size: 16, color: SP.muted),
                           const SizedBox(width: 4),
-                          Text(TimeOfDay.fromDateTime(_m.at).format(context), style: const TextStyle(color: SP.muted, fontWeight: FontWeight.w700)),
+                          Text(
+                            TimeOfDay.fromDateTime(_m.at).format(context),
+                            style: const TextStyle(color: SP.muted, fontWeight: FontWeight.w700),
+                          ),
                           const SizedBox(width: 4),
                           const Icon(Icons.edit_rounded, size: 13, color: SP.muted),
                         ],
@@ -264,14 +267,24 @@ class _MealScreenState extends State<MealScreen> {
                   children: [
                     const Icon(Icons.local_fire_department_rounded, color: SP.orange, size: 30),
                     const SizedBox(width: 6),
-                    Text('${_m.kcal.round()}', key: const Key('meal_kcal'), style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w800)),
-                    const Text('  kcal', style: TextStyle(fontSize: 16, color: SP.muted, fontWeight: FontWeight.w700)),
+                    Text(
+                      '${_m.kcal.round()}',
+                      key: const Key('meal_kcal'),
+                      style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w800),
+                    ),
+                    const Text(
+                      '  kcal',
+                      style: TextStyle(fontSize: 16, color: SP.muted, fontWeight: FontWeight.w700),
+                    ),
                     const Spacer(),
                     Container(
                       key: const Key('estimate_label'),
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(color: SP.soft, borderRadius: BorderRadius.circular(100)),
-                      child: const Text('Estimate', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SP.muted)),
+                      child: const Text(
+                        'Estimate',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SP.muted),
+                      ),
                     ),
                   ],
                 ),
@@ -286,34 +299,12 @@ class _MealScreenState extends State<MealScreen> {
               ],
             ),
           ),
-          if (widget.isNew && _m.items.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            const Text('How big was it?', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: SP.muted)),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                for (final (label, v) in _sizes) ...[
-                  Expanded(
-                    child: ChoiceChip(
-                      key: Key('size_${label.toLowerCase()}'),
-                      label: SizedBox(width: double.infinity, child: Text(label, textAlign: TextAlign.center)),
-                      selected: _size == v,
-                      showCheckmark: false,
-                      selectedColor: SP.ink,
-                      backgroundColor: Colors.white,
-                      side: const BorderSide(color: SP.line),
-                      labelStyle: TextStyle(fontWeight: FontWeight.w800, color: _size == v ? Colors.white : SP.ink),
-                      onSelected: (_) => _setSize(v),
-                    ),
-                  ),
-                  if (label != 'Large') const SizedBox(width: 8),
-                ],
-              ],
-            ),
-          ],
           if (_alts.isNotEmpty) ...[
             const SizedBox(height: 14),
-            const Text('Not right? Tap the food:', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: SP.muted)),
+            const Text(
+              'Not right? Tap the food:',
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: SP.muted),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 8,
@@ -342,7 +333,8 @@ class _MealScreenState extends State<MealScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          for (var i = 0; i < _m.items.length; i++) _ItemRow(key: Key('item_$i'), item: _m.items[i], onTap: () => _portion(i)),
+          for (var i = 0; i < _m.items.length; i++)
+            _ItemRow(key: Key('item_$i'), index: i, item: _m.items[i], onTap: () => _portion(i), onChange: (it) => _change(i, it)),
           TextButton.icon(
             key: const Key('meal_add_food'),
             onPressed: _addFood,
@@ -371,7 +363,10 @@ class _MealScreenState extends State<MealScreen> {
                   ),
                 ),
                 _fixing
-                    ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)))
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                      )
                     : IconButton(key: const Key('fix_send'), onPressed: _runFix, icon: const Icon(Icons.arrow_upward_rounded)),
               ],
             ),
@@ -423,7 +418,10 @@ class _Confidence extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(100)),
-      child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: fg)),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: fg),
+      ),
     );
   }
 }
@@ -440,9 +438,16 @@ class _MacroTotal extends StatelessWidget {
     children: [
       Row(
         children: [
-          Container(width: 9, height: 9, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
           const SizedBox(width: 5),
-          Text(name, style: const TextStyle(fontSize: 13, color: SP.muted, fontWeight: FontWeight.w700)),
+          Text(
+            name,
+            style: const TextStyle(fontSize: 13, color: SP.muted, fontWeight: FontWeight.w700),
+          ),
         ],
       ),
       const SizedBox(height: 3),
@@ -452,41 +457,115 @@ class _MacroTotal extends StatelessWidget {
 }
 
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({super.key, required this.item, required this.onTap});
+  const _ItemRow({super.key, required this.index, required this.item, required this.onTap, required this.onChange});
+  final int index;
   final FoodItem item;
   final VoidCallback onTap;
+  final ValueChanged<FoodItem> onChange;
+
+  static const _sizes = [('S', 'Small', 0.7), ('M', 'Medium', 1.0), ('L', 'Large', 1.4)];
+
+  Widget _sizes3() => Container(
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(color: SP.soft, borderRadius: BorderRadius.circular(100)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (short, label, v) in _sizes)
+          Semantics(
+            label: label,
+            button: true,
+            selected: item.size == v,
+            child: GestureDetector(
+              key: Key('size_${index}_${short.toLowerCase()}'),
+              onTap: () => onChange(item.withSize(v)),
+              child: Container(
+                width: 34,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: item.size == v ? SP.ink : Colors.transparent, borderRadius: BorderRadius.circular(100)),
+                child: Text(
+                  short,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: item.size == v ? Colors.white : SP.ink),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _round(String key, IconData icon, String label, VoidCallback? on) => Semantics(
+    label: label,
+    button: true,
+    child: GestureDetector(
+      key: Key(key),
+      onTap: on,
+      child: Container(
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(color: SP.soft, shape: BoxShape.circle),
+        child: Icon(icon, size: 18, color: on == null ? SP.line : SP.ink),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final amount = item.portion.isNotEmpty ? '${item.portion} · ${item.grams.round()} g' : '${item.grams.round()} g';
+    final what = item.portion.isNotEmpty ? item.portion : (item.count > 1 ? '${item.count} pieces' : '');
+    final amount = what.isNotEmpty ? '$what · ${item.grams.round()} g' : '${item.grams.round()} g';
     return GestureDetector(
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         decoration: SP.card(radius: 18),
-        child: Row(
+        child: Column(
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(item.name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 2),
-                  Text(amount, style: const TextStyle(fontSize: 13, color: SP.muted)),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Row(
               children: [
-                Text('${item.kcal.round()} kcal', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                Text('P ${item.protein.round()} · C ${item.carbs.round()} · F ${item.fat.round()}',
-                    style: const TextStyle(fontSize: 11.5, color: SP.muted)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text(amount, style: const TextStyle(fontSize: 13, color: SP.muted)),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('${item.kcal.round()} kcal', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    Text(
+                      'P ${item.protein.round()} · C ${item.carbs.round()} · F ${item.fat.round()}',
+                      style: const TextStyle(fontSize: 11.5, color: SP.muted),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right_rounded, color: SP.muted),
               ],
             ),
-            const SizedBox(width: 4),
-            const Icon(Icons.chevron_right_rounded, color: SP.muted),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                _sizes3(),
+                const Spacer(),
+                _round('less_$index', Icons.remove_rounded, 'One less', item.count > 1 ? () => onChange(item.withCount(item.count - 1)) : null),
+                SizedBox(
+                  width: 34,
+                  child: Text(
+                    '${item.count}',
+                    key: Key('count_$index'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                _round('more_$index', Icons.add_rounded, 'One more', item.count < 50 ? () => onChange(item.withCount(item.count + 1)) : null),
+              ],
+            ),
           ],
         ),
       ),
@@ -517,7 +596,11 @@ class _PortionSheetState extends State<_PortionSheet> {
         children: [
           Text(widget.item.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          Text('${it.grams.round()} g  ·  ${it.kcal.round()} kcal', key: const Key('portion_value'), style: const TextStyle(fontSize: 17, color: SP.muted, fontWeight: FontWeight.w700)),
+          Text(
+            '${it.grams.round()} g  ·  ${it.kcal.round()} kcal',
+            key: const Key('portion_value'),
+            style: const TextStyle(fontSize: 17, color: SP.muted, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 18),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -534,8 +617,10 @@ class _PortionSheetState extends State<_PortionSheet> {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: _f == v ? SP.ink : SP.line),
                     ),
-                    child: Text('${v == v.roundToDouble() ? v.toInt() : v}x',
-                        style: TextStyle(fontWeight: FontWeight.w800, color: _f == v ? Colors.white : SP.ink)),
+                    child: Text(
+                      '${v == v.roundToDouble() ? v.toInt() : v}x',
+                      style: TextStyle(fontWeight: FontWeight.w800, color: _f == v ? Colors.white : SP.ink),
+                    ),
                   ),
                 ),
             ],

@@ -106,6 +106,7 @@ class Foods {
     BaseFood('Olive oil', 884, 0, 0, 100, 14, '1 tbsp', ['oil']),
     // Meals
     BaseFood('Cheeseburger', 263, 14, 22, 13, 200, '1 burger', ['burger']),
+    BaseFood('Chicken burger', 245, 14, 24, 10, 200, '1 burger', ['burger']),
     BaseFood('Pizza, cheese', 266, 11, 33, 10, 107, '1 slice'),
     BaseFood('Pizza, pepperoni', 290, 12.5, 32, 12.5, 112, '1 slice'),
     BaseFood('Chicken burrito', 200, 10, 22, 7.5, 400, '1 burrito'),

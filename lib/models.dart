@@ -10,9 +10,17 @@ class FoodItem {
     required this.carbs,
     required this.fat,
     this.portion = '',
+    this.count = 1,
+    this.size = 1,
   });
 
   final String name;
+
+  /// How many pieces, like 6 chicken pieces or 2 chapatis. 1 for rice or curry.
+  final int count;
+
+  /// Small 0.7, Medium 1, Large 1.4: how big each piece or serving is.
+  final double size;
 
   /// Weight of this portion in grams (or ml for drinks).
   final double grams;
@@ -25,7 +33,7 @@ class FoodItem {
   final String portion;
 
   /// The same food with a bigger or smaller portion.
-  FoodItem scaled(double factor) => FoodItem(
+  FoodItem scaled(double factor, {int? count, double? size}) => FoodItem(
     name: name,
     grams: grams * factor,
     kcal: kcal * factor,
@@ -33,7 +41,15 @@ class FoodItem {
     carbs: carbs * factor,
     fat: fat * factor,
     portion: factor == 1 ? portion : '',
+    count: count ?? this.count,
+    size: size ?? this.size,
   );
+
+  /// One piece more or less: 6 chicken pieces become 7.
+  FoodItem withCount(int n) => n < 1 || n == count ? this : scaled(n / count, count: n);
+
+  /// Small, Medium or Large: 0.7, 1 or 1.4 of a normal serving.
+  FoodItem withSize(double s) => s == size ? this : scaled(s / size, size: s);
 
   FoodItem copyWith({String? name}) => FoodItem(
     name: name ?? this.name,
@@ -43,6 +59,8 @@ class FoodItem {
     carbs: carbs,
     fat: fat,
     portion: portion,
+    count: count,
+    size: size,
   );
 
   Map<String, dynamic> toJson() => {
@@ -53,6 +71,8 @@ class FoodItem {
     'c': _r(carbs),
     'f': _r(fat),
     if (portion.isNotEmpty) 'u': portion,
+    if (count != 1) 'x': count,
+    if (size != 1) 'z': size,
   };
 
   factory FoodItem.fromJson(Map<String, dynamic> j) => FoodItem(
@@ -63,6 +83,8 @@ class FoodItem {
     carbs: _d(j['c']),
     fat: _d(j['f']),
     portion: '${j['u'] ?? ''}',
+    count: (j['x'] is num) ? (j['x'] as num).toInt().clamp(1, 99) : 1,
+    size: (j['z'] is num) ? (j['z'] as num).toDouble() : 1,
   );
 }
 
@@ -101,17 +123,16 @@ class Meal {
   double get carbs => items.fold(0, (s, i) => s + i.carbs);
   double get fat => items.fold(0, (s, i) => s + i.fat);
 
-  Meal copyWith({DateTime? at, String? title, List<FoodItem>? items, String? id, String? imagePath, MealSource? source}) =>
-      Meal(
-        id: id ?? this.id,
-        at: at ?? this.at,
-        title: title ?? this.title,
-        items: items ?? this.items,
-        source: source ?? this.source,
-        imagePath: imagePath ?? this.imagePath,
-        note: note,
-        halal: halal,
-      );
+  Meal copyWith({DateTime? at, String? title, List<FoodItem>? items, String? id, String? imagePath, MealSource? source}) => Meal(
+    id: id ?? this.id,
+    at: at ?? this.at,
+    title: title ?? this.title,
+    items: items ?? this.items,
+    source: source ?? this.source,
+    imagePath: imagePath ?? this.imagePath,
+    note: note,
+    halal: halal,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -204,12 +225,8 @@ class Targets {
   final int fat;
 
   Map<String, dynamic> toJson() => {'k': kcal, 'p': protein, 'c': carbs, 'f': fat};
-  factory Targets.fromJson(Map<String, dynamic> j) => Targets(
-    kcal: (j['k'] as num).toInt(),
-    protein: (j['p'] as num).toInt(),
-    carbs: (j['c'] as num).toInt(),
-    fat: (j['f'] as num).toInt(),
-  );
+  factory Targets.fromJson(Map<String, dynamic> j) =>
+      Targets(kcal: (j['k'] as num).toInt(), protein: (j['p'] as num).toInt(), carbs: (j['c'] as num).toInt(), fat: (j['f'] as num).toInt());
 }
 
 class WeightEntry {
