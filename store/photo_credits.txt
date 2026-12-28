@@ -1,0 +1,20 @@
+protein_oats: unsplash search 'greek yogurt bowl top view' (free license), first free result: two bowls of muesli with yogurt and persimmon
+yogurt_bowl: unsplash 'yogurt berries bowl' (free), 2nd result: yogurt with strawberries, blueberries, granola, spoon
+egg_scramble: unsplash free, photos/a-bowl-of-scrambled-eggs-next-to-a-slice-of-bread-qla1_604R4c
+burrito_bowl + demo/bowl: unsplash free, 'chicken rice bowl' 1st result (rice, chicken, corn, tomato bowl, pink background)
+salmon_rice: unsplash free, 'salmon rice' 1st result
+beef_broccoli: unsplash free, photos/beef-and-broccoli-stir-fry-with-vegetables-on-a-red-plate-qKPKDb4_W24
+chickpea_curry: unsplash free, photos/steamed-rice-and-meat-dish-EdzsUFqHbaY
+tikka_skewers: unsplash free, 'chicken skewers' 1st result
+tuna_salad: unsplash free, photos/a-plate-of-food-xfr0GzylA7I
+lentil_soup: unsplash free, photos/soup-on-bowl-VVPC-DEBi2I
+shrimp_pasta: unsplash free, 'shrimp pasta' 2nd result (fettuccine with shrimp)
+pb_smoothie: unsplash free, photos/banana-smoothie-with-a-straw-and-banana-on-plate-H_5WGRRZnkQ
+falafel_wrap: unsplash free, 'falafel wrap' 2nd result (grilled wrap with peppers)
+cottage_pancakes: unsplash free, 'pancakes berries' 2nd result
+hummus_plate: unsplash free, photos/a-plate-of-food-that-includes-pita-bread-tomatoes-and-cucumbers-I593oW2OKjI
+chicken_fried_rice: unsplash free, photos/fried-rice-with-peas-and-carrots-rQX9eVpSFz8
+beef_kofta: unsplash free, 'kofta kebab' 4th result (kebabs on flatbread)
+sweet_potato_tacos: unsplash free, 'vegetable tacos' 1st result, cropped below the hand
+shawarma_bowl: unsplash free, 'chicken shawarma plate' (chicken, rice, salad on blue plate)
+date_bites: unsplash free, 'energy balls dates' 1st result (dates in wooden bowl)

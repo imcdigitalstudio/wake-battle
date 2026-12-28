@@ -22,7 +22,21 @@ Future<void> loadFonts() async {
 
 final shotKey = GlobalKey();
 
+/// Decodes every picture on screen, so photos show in test pictures.
+Future<void> loadImages(WidgetTester t) async {
+  for (var round = 0; round < 2; round++) {
+    final elements = find.byType(Image).evaluate().toList();
+    await t.runAsync(() async {
+      for (final e in elements) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
+    await t.pump(const Duration(milliseconds: 50));
+  }
+}
+
 Future<void> shot(WidgetTester t, String name) async {
+  await loadImages(t);
   final b = t.renderObject(find.byKey(shotKey)) as RenderRepaintBoundary;
   final img = await t.runAsync(() async {
     final i = await b.toImage(pixelRatio: t.view.devicePixelRatio);

@@ -202,7 +202,7 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
         title: est.title,
         items: est.items,
         source: MealSource.photo,
-        imagePath: widget.path,
+        imagePath: widget.path.isEmpty && widget.bytes == null ? 'asset:assets/demo/bowl.jpg' : widget.path,
         note: est.note,
       );
       await MealScreen.open(context, meal, isNew: true, replace: true, confidence: est.confidence, alternatives: est.alternatives);
@@ -290,7 +290,11 @@ class DemoPlate extends StatelessWidget {
   const DemoPlate({super.key});
 
   @override
-  Widget build(BuildContext context) => CustomPaint(painter: BowlPainter(), size: Size.infinite);
+  Widget build(BuildContext context) => Image.asset(
+    'assets/demo/bowl.jpg',
+    fit: BoxFit.cover,
+    errorBuilder: (_, _, _) => CustomPaint(painter: BowlPainter(), size: Size.infinite),
+  );
 }
 
 /// Paints a chicken rice bowl seen from above, on a wooden table.

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../ai.dart';
@@ -175,6 +176,12 @@ class _MealScreenState extends State<MealScreen> {
     Navigator.of(context).pop();
   }
 
+  bool get _hasPhoto {
+    final p = _m.imagePath;
+    if (p.startsWith('asset:')) return true;
+    return p.isNotEmpty && File(p).existsSync();
+  }
+
   @override
   Widget build(BuildContext context) {
     final conf = widget.confidence;
@@ -188,11 +195,23 @@ class _MealScreenState extends State<MealScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
         children: [
+          if (_hasPhoto) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: SizedBox(
+                height: 210,
+                width: double.infinity,
+                child: _m.imagePath.startsWith('asset:')
+                    ? Image.asset(_m.imagePath.substring(6), fit: BoxFit.cover)
+                    : Image.file(File(_m.imagePath), fit: BoxFit.cover, cacheWidth: 1200),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              MealThumb(meal: _m, size: 92),
-              const SizedBox(width: 14),
+              if (!_hasPhoto) ...[MealThumb(meal: _m, size: 92), const SizedBox(width: 14)],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

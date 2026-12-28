@@ -38,7 +38,7 @@ class Demo {
   static MealEstimate photoEstimate(String hint) {
     final h = hint.toLowerCase();
     if (h.contains('pizza')) {
-      return MealEstimate(title: 'Pepperoni pizza', confidence: 'high', items: [Foods.search('pizza pepperoni').first.item(portions: 2)]);
+      return MealEstimate(title: 'Cheese pizza', confidence: 'high', items: [Foods.search('pizza cheese').first.item(portions: 2)]);
     }
     if (h.contains('breakfast') || h.contains('egg')) return breakfast();
     return bowl();
@@ -65,7 +65,7 @@ class Demo {
       );
     }
     if (t.contains('pizza')) {
-      return MealEstimate(title: 'Pepperoni pizza', confidence: 'high', items: [Foods.search('pizza pepperoni').first.item(portions: 3)]);
+      return MealEstimate(title: 'Cheese pizza', confidence: 'high', items: [Foods.search('pizza cheese').first.item(portions: 3)]);
     }
     if (t.contains('latte') || t.contains('muffin')) {
       return MealEstimate(
@@ -115,9 +115,9 @@ class Demo {
     final l = MealAi.fromSeen(seenBowl);
     final s = textEstimate('yogurt');
     return [
-      Meal(id: 'd1', at: at(8, 10), title: b.title, items: b.items, source: MealSource.photo),
-      Meal(id: 'd2', at: at(12, 45), title: l.title, items: l.items, source: MealSource.photo),
-      Meal(id: 'd3', at: at(16, 5), title: s.title, items: s.items, source: MealSource.text),
+      Meal(id: 'd1', at: at(8, 10), title: b.title, items: b.items, source: MealSource.photo, imagePath: 'asset:assets/recipes/egg_scramble.jpg'),
+      Meal(id: 'd2', at: at(12, 45), title: l.title, items: l.items, source: MealSource.photo, imagePath: 'asset:assets/demo/bowl.jpg'),
+      Meal(id: 'd3', at: at(16, 5), title: s.title, items: s.items, source: MealSource.text, imagePath: 'asset:assets/recipes/yogurt_bowl.jpg'),
     ];
   }
 

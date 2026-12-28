@@ -54,7 +54,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 700));
       });
       final b = MealAi.fromSeen(Demo.seenBowl);
-      final meal = Meal(id: 'x', at: DateTime(2026, 12, 28, 12, 45), title: b.title, items: b.items, source: MealSource.photo, note: b.note);
+      final meal = Meal(id: 'x', at: DateTime(2026, 12, 28, 12, 45), title: b.title, items: b.items, source: MealSource.photo, note: b.note, imagePath: 'asset:assets/demo/bowl.jpg');
       await show(MealScreen(meal: meal, isNew: true, confidence: b.confidence, alternatives: b.alternatives), 'meal');
       await show(const HomeScreen(), 'home');
       await show(MealScreen(meal: meal, isNew: true, confidence: 'high'), 'fix', then: () async {

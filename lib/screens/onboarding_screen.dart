@@ -329,15 +329,19 @@ class _PhotoCardArt extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Image.asset(
+                'assets/demo/bowl.jpg',
+                height: 170,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(height: 170, color: SP.soft),
+              ),
+            ),
+            const SizedBox(height: 14),
             Row(
               children: [
-                Container(
-                  width: 62,
-                  height: 62,
-                  decoration: BoxDecoration(gradient: SP.gradient, borderRadius: BorderRadius.circular(18)),
-                  child: const Icon(Icons.rice_bowl_rounded, color: Colors.white, size: 32),
-                ),
-                const SizedBox(width: 12),
                 const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
