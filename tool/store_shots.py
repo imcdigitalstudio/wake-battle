@@ -3,18 +3,19 @@ import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 SHOTS = 'build/shots'
 OUT = 'store/screenshots'
-FONT = 'assets/fonts/Inter-Black.otf'
+FONT = 'assets/fonts/Inter-ExtraBold.otf'
 FONT2 = 'assets/fonts/Inter-SemiBold.otf'
 items = [
     ('snap', 'Snap your food', 'AI counts it in seconds'),
     ('meal', 'See the calories', 'and protein, carbs and fat'),
     ('home', 'Know what is left', 'for today, at a glance'),
     ('fix', 'Fix it in words', '"it was half a cup of rice"'),
-    ('progress', 'Watch the weight', 'go down, week by week'),
+    ('progress', 'Track progress', 'weight and calories, week by week'),
+    ('recipes', 'Healthy recipes', 'with calories counted'),
     ('plan', 'Your own plan', 'made from your goal'),
     ('describe', 'No photo? Type it', 'we count it for you'),
 ]
-TOP, BOT = (0xFF, 0x8A, 0x4C), (0xF0, 0x4A, 0x26)
+TOP, BOT = (0xFF, 0xFF, 0xFF), (0xF1, 0xF1, 0xF4)
 def make(tag, W, H):
     os.makedirs(f'{OUT}/{tag}', exist_ok=True)
     for i, (name, l1, l2) in enumerate(items, 1):
@@ -26,8 +27,8 @@ def make(tag, W, H):
         f1 = ImageFont.truetype(FONT, int(W * 0.095)); f2 = ImageFont.truetype(FONT2, int(W * 0.05))
         def center(txt, f, y, fill):
             w = d.textlength(txt, font=f); d.text(((W - w) / 2, y), txt, font=f, fill=fill)
-        center(l1, f1, int(H * 0.055), 'white')
-        center(l2, f2, int(H * 0.055) + int(W * 0.125), (255, 236, 226))
+        center(l1, f1, int(H * 0.055), (17, 17, 20))
+        center(l2, f2, int(H * 0.055) + int(W * 0.125), (120, 120, 130))
         shot = Image.open(f'{SHOTS}/{tag}_{name}.png').convert('RGB')
         sw = int(W * 0.80); sh = int(shot.height * sw / shot.width)
         shot = shot.resize((sw, sh), Image.LANCZOS)
@@ -36,7 +37,7 @@ def make(tag, W, H):
         x = (W - sw) // 2; y = int(H * 0.215)
         shadow = Image.new('L', (W, H), 0); ImageDraw.Draw(shadow).rounded_rectangle((x, y + 20, x + sw, y + sh + 20), r, fill=110)
         shadow = shadow.filter(ImageFilter.GaussianBlur(40))
-        bg = Image.composite(Image.new('RGB', (W, H), (110, 30, 10)), bg, shadow)
+        bg = Image.composite(Image.new('RGB', (W, H), (190, 190, 198)), bg, shadow)
         frame = Image.new('RGB', (sw + 28, sh + 28), (23, 23, 28))
         fm = Image.new('L', frame.size, 0); ImageDraw.Draw(fm).rounded_rectangle((0, 0, frame.width, frame.height), r + 14, fill=255)
         bg.paste(frame, (x - 14, y - 14), fm)
