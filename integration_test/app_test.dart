@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spoonly/app_state.dart';
 import 'package:spoonly/main.dart' as app;
+import 'package:spoonly/vision.dart';
+
+import 'dart:ui' as ui;
 
 /// Runs on a real iPhone simulator:
 /// flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart --dart-define=DEMO=true
@@ -67,7 +70,10 @@ void main() {
     // Describe.
     await tap(t, 'add_food');
     await tap(t, 'add_describe');
-    await t.enterText(find.byKey(const Key('describe_field')), 'Greek yogurt with berries');
+    await t.enterText(
+      find.byKey(const Key('describe_field')),
+      'Greek yogurt with berries',
+    );
     await wait(t, 500);
     await tap(t, 'describe_go', 2000);
     await snap('06_describe_result');
@@ -96,5 +102,30 @@ void main() {
     await snap('10_paywall');
     expect(find.text('Start 3-day free trial'), findsOneWidget);
     debugPrint('SCREENS DONE');
+
+    // The free photo AI (Apple Vision) answers on a real iPhone system.
+    final rec = ui.PictureRecorder();
+    final c = ui.Canvas(rec);
+    c.drawRect(
+      const ui.Rect.fromLTWH(0, 0, 400, 400),
+      ui.Paint()..color = const ui.Color(0xFF8A5A3B),
+    );
+    c.drawCircle(
+      const ui.Offset(200, 200),
+      150,
+      ui.Paint()..color = const ui.Color(0xFFF8F4EA),
+    );
+    c.drawCircle(
+      const ui.Offset(200, 200),
+      60,
+      ui.Paint()..color = const ui.Color(0xFFE2412F),
+    );
+    final img = await rec.endRecording().toImage(400, 400);
+    final png = (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer
+        .asUint8List();
+    final seen = await FoodVision.classify(png);
+    debugPrint(
+      'VISION OK ${seen.length} labels: ${seen.take(8).map((s) => '${s.label} ${s.confidence.toStringAsFixed(2)}').join(', ')}',
+    );
   });
 }

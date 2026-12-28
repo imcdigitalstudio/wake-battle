@@ -37,7 +37,7 @@ jobs:
           flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart \
             --dart-define=DEMO=true -d "$UDID" 2>&1 | tee phone-test/ios_test_log.txt
           echo "===== RESULT ====="
-          grep -E "All tests passed|Some tests failed|EXCEPTION|SCREENS DONE|SHOT FAILED" phone-test/ios_test_log.txt | head -40
+          grep -E "All tests passed|Some tests failed|EXCEPTION|SCREENS DONE|SHOT FAILED|VISION" phone-test/ios_test_log.txt | head -40
           grep -q "All tests passed" phone-test/ios_test_log.txt
       - name: Save results to the spoonly-ios-test branch
         if: always()
