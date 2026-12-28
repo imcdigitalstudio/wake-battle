@@ -28,7 +28,7 @@ ml = ct.convert(
     convert_to='neuralnetwork',
     inputs=[ct.ImageType(name='image', shape=(1, 192, 192, 3), scale=1 / 255.0)],
     classifier_config=ct.ClassifierConfig(labels),
-    minimum_deployment_target=ct.target.iOS15,
+    minimum_deployment_target=ct.target.iOS14,
 )
 ml = ct.models.neural_network.quantization_utils.quantize_weights(ml, nbits=16)
 ml.short_description = 'AIY food V1 by Google, Apache 2.0'
