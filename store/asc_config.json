@@ -42,5 +42,11 @@
         "trial": "THREE_DAYS"
       }
     ]
+  },
+  "version_string": "1.1.0",
+  "whats_new": "New Year Wake-Up Challenge: win 7 mornings in a row in January.\n• The Week tab opens straight from the App Store event\n• Clearer start screen\n• Small fixes",
+  "event": {
+    "id": "6853009138",
+    "deep_link": "wakebattle://open/week"
   }
 }

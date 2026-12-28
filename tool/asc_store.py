@@ -162,8 +162,10 @@ def s_version():
     locs = all_pages(f'/v1/appStoreVersions/{v}/appStoreVersionLocalizations')
     loc = [l for l in locs if l['attributes']['locale'] == 'en-US'][0]
     desc = open(os.path.join(BASE, C['description_file'])).read().strip()
-    call('PATCH', f'/v1/appStoreVersionLocalizations/{loc["id"]}', {'data': {'type': 'appStoreVersionLocalizations', 'id': loc['id'], 'attributes': {
-        'description': desc, 'keywords': C['keywords'], 'promotionalText': C['promo'], 'supportUrl': C['support_url']}}})
+    attrs = {'description': desc, 'keywords': C['keywords'], 'promotionalText': C['promo'], 'supportUrl': C['support_url']}
+    if C.get('whats_new'):
+        attrs['whatsNew'] = C['whats_new']
+    call('PATCH', f'/v1/appStoreVersionLocalizations/{loc["id"]}', {'data': {'type': 'appStoreVersionLocalizations', 'id': loc['id'], 'attributes': attrs}})
     return 'description, keywords, promo text, support link, copyright, manual release'
 
 
@@ -518,8 +520,56 @@ def s_addiaps():
     return f'{out.count("ok")} of {len(out)} shop items added for review; ' + '; '.join(o for o in out if o != 'ok')
 
 
+def s_newversion():
+    """Makes the next iOS version (like 1.1.0) if there is no editable one yet."""
+    want = C['version_string']
+    for v in all_pages(f'/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS&limit=50'):
+        a = v['attributes']
+        if a['versionString'] == want:
+            return f'version {want} already there ({a["appStoreState"]})'
+    call('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {
+        'platform': 'IOS', 'versionString': want, 'releaseType': 'MANUAL'},
+        'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})
+    return f'version {want} made'
+
+
+def s_event():
+    """Sets the deep link on the in-app event in the config."""
+    e = C['event']
+    call('PATCH', f'/v1/appEvents/{e["id"]}', {'data': {'type': 'appEvents', 'id': e['id'], 'attributes': {'deepLink': e['deep_link']}}})
+    a = get(f'/v1/appEvents/{e["id"]}')['data']['attributes']
+    return f'event {a.get("referenceName")}: link {a.get("deepLink")}, state {a.get("eventState")}'
+
+
+def s_submit():
+    """Sends the editable version and the in-app event to App Review together."""
+    v = version()
+    subs = all_pages(f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&limit=50')
+    open_subs = [x for x in subs if x['attributes'].get('state') == 'READY_FOR_REVIEW']
+    if open_subs:
+        sid = open_subs[0]['id']
+    else:
+        sid = call('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
+                   'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})['data']['id']
+    out = []
+    items = [('appStoreVersion', 'appStoreVersions', v)]
+    if C.get('event'):
+        items.append(('appEvent', 'appEvents', C['event']['id']))
+    for rel, typ, rid in items:
+        try:
+            call('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
+                'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}}, rel: {'data': {'type': typ, 'id': rid}}}}})
+            out.append(f'{rel} added')
+        except ApiError as e:
+            out.append(f'{rel}: {str(e)[:300]}')
+    call('PATCH', f'/v1/reviewSubmissions/{sid}', {'data': {'type': 'reviewSubmissions', 'id': sid, 'attributes': {'submitted': True}}})
+    st = get(f'/v1/reviewSubmissions/{sid}')['data']['attributes'].get('state')
+    return '; '.join(out) + f'; submission state {st}'
+
+
 fns = {'addsubs': s_addsubs, 'addiaps': s_addiaps, 'info': s_info, 'age': s_age, 'version': s_version, 'review': s_review, 'shots': s_shots, 'price': s_price, 'avail': s_avail,
-       'rights': s_rights, 'subs': s_subs, 'iap': s_iap, 'build': s_build, 'status': s_status}
+       'rights': s_rights, 'subs': s_subs, 'iap': s_iap, 'build': s_build, 'status': s_status,
+       'newversion': s_newversion, 'event': s_event, 'submit': s_submit}
 fails = 0
 for s in steps:
     try:
