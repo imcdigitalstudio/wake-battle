@@ -3,7 +3,7 @@ name: Spoonly - test on iPhone
 on:
   push:
     branches: [spoonly]
-    paths-ignore: ['store/**', 'reels/**', 'server/**', '*.md']
+    paths-ignore: ['store/**', 'reels/**', 'server/**', '*.md', 'tool/sp_asc.trigger', 'tool/asc_*.py', '.github/workflows/sp-asc.yml']
   workflow_dispatch:
 
 permissions:
