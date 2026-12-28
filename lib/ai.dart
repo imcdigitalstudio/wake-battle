@@ -156,7 +156,7 @@ class MealAi {
   /// False when the user chose the phone scan only, in Settings.
   bool online = true;
 
-  bool get _useServer => url.isNotEmpty && online;
+  bool get _useServer => url.isNotEmpty && online && !sample;
   final http.Client _client;
 
   static const defaultUrl = String.fromEnvironment('AI_URL', defaultValue: 'https://spoonly-ai.netlify.app/api');
