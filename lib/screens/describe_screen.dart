@@ -21,7 +21,7 @@ class _DescribeScreenState extends State<DescribeScreen> {
   late final _c = TextEditingController(text: widget.initial);
   bool _busy = false;
 
-  static const _examples = ['2 eggs, toast and a latte', 'Chicken burrito bowl', 'A slice of pepperoni pizza and a coke', 'Greek yogurt with berries'];
+  static const _examples = ['2 eggs, toast and a latte', 'Chicken burrito bowl', 'A slice of cheese pizza and a coke', 'Greek yogurt with berries'];
 
   @override
   void dispose() {

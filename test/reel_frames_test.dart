@@ -110,7 +110,7 @@ void main() {
   }
 
   const typed = {
-    'pizza': '3 slices of pepperoni pizza',
+    'pizza': '3 slices of cheese pizza',
     'burger': 'Burger, fries and a coke',
     'latte': 'Large latte and a blueberry muffin',
     'salad': 'Caesar salad with grilled chicken',

@@ -76,8 +76,10 @@ void main() {
       find.byKey(const Key('describe_field')),
       'Greek yogurt with berries',
     );
-    await wait(t, 500);
-    await tap(t, 'describe_go', 2000);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await wait(t, 1200);
+    await tap(t, 'describe_go', 2500);
+    expect(find.text('Check your meal'), findsOneWidget);
     await snap('06_describe_result');
     await tap(t, 'meal_later', 1500);
 

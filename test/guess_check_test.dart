@@ -6,7 +6,7 @@ import 'package:spoonly/screens/describe_screen.dart';
 void main() {
   test('typed meals in the Reels give sensible foods', () {
     for (final t in [
-      '3 slices of pepperoni pizza',
+      '3 slices of cheese pizza',
       'Burger, fries and a coke',
       'Large latte and a blueberry muffin',
       'Caesar salad with grilled chicken',

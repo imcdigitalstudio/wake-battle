@@ -42,7 +42,7 @@ class FoodVision {
     'fries': 'french fries',
     'chips': 'potato chips',
     'crisps': 'potato chips',
-    'pizza': 'pizza pepperoni',
+    'pizza': 'pizza cheese',
     'spaghetti': 'spaghetti bolognese',
     'pasta': 'pasta',
     'noodle': 'pad thai',
