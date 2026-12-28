@@ -1,18 +1,17 @@
 name: Spoonly - Send iPhone build to Apple
 
 on:
+  push:
+    branches: [spoonly]
+    paths: ['tool/sp_release.trigger']
   workflow_dispatch:
-    inputs:
-      mac:
-        description: Mac type
-        default: macos-15-intel
 
 permissions:
   contents: read
 
 jobs:
   upload:
-    runs-on: ${{ inputs.mac || 'macos-15-intel' }}
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
