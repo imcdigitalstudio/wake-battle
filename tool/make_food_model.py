@@ -15,12 +15,21 @@ labels = [r[1] for r in rows[1:]]
 print('labels', len(labels), labels[:5])
 open('build/food_labels.txt', 'w').write('\n'.join(labels))
 
-layer = hub.KerasLayer('https://tfhub.dev/google/aiy/vision/classifier/food_V1/1')
-inp = tf.keras.Input((224, 224, 3), dtype=tf.float32)
-out = layer(inp)
-model = tf.keras.Model(inp, out)
+loaded = hub.load('https://tfhub.dev/google/aiy/vision/classifier/food_V1/1')
+sig = loaded.signatures['default']
+print('inputs', sig.structured_input_signature)
+print('outputs', sig.structured_outputs)
+in_name = list(sig.structured_input_signature[1].keys())[0]
+
+
+@tf.function(input_signature=[tf.TensorSpec((1, 224, 224, 3), tf.float32)])
+def run(image):
+    return tf.identity(sig(**{in_name: image})['default'], name='probs')
+
+
 x = np.random.rand(1, 224, 224, 3).astype('float32')
-print('output', model(x).shape)
+print('output', run(x).shape)
+model = [run.get_concrete_function()]
 
 ml = ct.convert(
     model,
