@@ -111,7 +111,7 @@ class MealAi {
     final found = FoodVision.foods(seen);
     if (found.isEmpty) return MealEstimate(title: '', items: const [], isFood: false);
     final top = found.first.$2;
-    final picked = found.where((f) => f.$2 >= 0.15 && f.$2 >= top * 0.5).take(3).toList();
+    final picked = found.where((f) => f.$2 >= 0.08 && f.$2 >= top * 0.35).take(3).toList();
     if (picked.isEmpty) picked.add(found.first);
     final items = [for (final f in picked) f.$1.item()];
     final names = picked.map((f) => f.$1.name.split(',').first.toLowerCase()).toList();

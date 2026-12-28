@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -128,8 +129,15 @@ void main() {
     final png = (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer
         .asUint8List();
     final seen = await FoodVision.classify(png);
-    debugPrint(
-      'VISION OK ${seen.length} labels: ${seen.take(8).map((s) => '${s.label} ${s.confidence.toStringAsFixed(2)}').join(', ')}',
-    );
+    debugPrint('VISION OK ${seen.length} labels');
+    // Real food photos must turn into foods.
+    for (final name in ['assets/demo/bowl.jpg', 'assets/recipes/egg_scramble.jpg', 'assets/recipes/shrimp_pasta.jpg', 'assets/recipes/cottage_pancakes.jpg']) {
+      final bytes = (await rootBundle.load(name)).buffer.asUint8List();
+      final s = await FoodVision.classify(bytes);
+      final labels = s.take(10).map((x) => '${x.label} ${x.confidence.toStringAsFixed(2)}').join(', ');
+      final foods = FoodVision.foods(s).map((f) => f.$1.name).join(', ');
+      expect(foods, isNotEmpty, reason: 'no food for $name; Vision saw: $labels');
+      debugPrint('PHOTO $name -> $foods');
+    }
   });
 }

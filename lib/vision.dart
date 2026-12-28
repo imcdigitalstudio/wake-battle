@@ -29,7 +29,8 @@ class FoodVision {
   /// Words Vision uses that mean "some food" but not which one.
   static const _generic = {
     'food', 'meal', 'dish', 'plate', 'dinner', 'lunch', 'breakfast', 'brunch', 'snack', 'cuisine', 'dessert', 'fruit',
-    'vegetable', 'produce', 'baked goods', 'fast food', 'junk food', 'tableware', 'bowl', 'cup', 'utensil', 'fork',
+    'vegetable', 'produce', 'baked goods', 'fast food', 'junk food', 'tableware', 'sweet', 'confectionery', 'condiment',
+    'sauce', 'liquid', 'container', 'jar', 'bottle', 'glass', 'wood', 'textile', 'structure', 'people', 'adult', 'hand', 'bowl', 'cup', 'utensil', 'fork',
     'spoon', 'knife', 'table', 'drink', 'beverage', 'ingredient', 'recipe', 'cooking', 'kitchen', 'restaurant',
   };
 
@@ -57,7 +58,7 @@ class FoodVision {
     'taco': 'tacos',
     'burrito': 'burrito',
     'sandwich': 'chicken sandwich',
-    'hot dog': 'cheeseburger',
+    'hot dog': 'sausage',
     'steak': 'beef steak',
     'beef': 'beef steak',
     'meat': 'beef steak',
@@ -78,7 +79,7 @@ class FoodVision {
     'croissant': 'croissant',
     'pancake': 'pancakes',
     'pancakes': 'pancakes',
-    'waffle': 'pancakes',
+    'waffle': 'waffles',
     'cereal': 'cornflakes',
     'oatmeal': 'oatmeal',
     'porridge': 'oatmeal',
@@ -90,7 +91,7 @@ class FoodVision {
     'lentil': 'lentils',
     'hummus': 'hummus',
     'falafel': 'falafel wrap',
-    'kebab': 'shawarma',
+    'kebab': 'kebab',
     'shawarma': 'shawarma',
     'wrap': 'falafel wrap',
     'donut': 'donut',
@@ -98,8 +99,8 @@ class FoodVision {
     'cookie': 'chocolate chip cookie',
     'cookies': 'chocolate chip cookie',
     'muffin': 'muffin',
-    'cupcake': 'muffin',
-    'cake': 'muffin',
+    'cupcake': 'cupcake',
+    'cake': 'cake chocolate',
     'ice cream': 'ice cream',
     'chocolate': 'milk chocolate',
     'popcorn': 'popcorn',
@@ -143,15 +144,126 @@ class FoodVision {
     'sweet potato': 'sweet potato',
     'beans': 'black beans',
     'tofu': 'tofu',
+    'berries': 'blueberries',
+    'raspberry': 'raspberries',
+    'blackberry': 'blueberries',
+    'cranberry': 'blueberries',
+    'cherry': 'cherries',
+    'pear': 'pear',
+    'peach': 'peach',
+    'apricot': 'peach',
+    'pineapple': 'pineapple',
+    'kiwi': 'kiwi',
+    'lemon': 'lemon',
+    'lime': 'lemon',
+    'citrus fruit': 'orange',
+    'grapefruit': 'orange',
+    'pomegranate': 'pomegranate',
+    'papaya': 'papaya',
+    'plum': 'plum',
+    'coconut': 'coconut',
+    'fig': 'dates',
+    'cantaloupe': 'watermelon',
+    'mushroom': 'mushrooms',
+    'onion': 'onion',
+    'garlic': 'onion',
+    'pepper veggie': 'bell pepper',
+    'bell pepper': 'bell pepper',
+    'chili pepper': 'bell pepper',
+    'lettuce': 'lettuce',
+    'leafy green': 'green salad',
+    'cauliflower': 'cauliflower',
+    'eggplant': 'eggplant',
+    'zucchini': 'zucchini',
+    'squash': 'zucchini',
+    'pumpkin': 'sweet potato',
+    'asparagus': 'asparagus',
+    'cabbage': 'cabbage',
+    'celery': 'cucumber',
+    'radish': 'cucumber',
+    'artichoke': 'mixed vegetables',
+    'green bean': 'green beans',
+    'bean': 'black beans',
+    'pea': 'green peas',
+    'peas': 'green peas',
+    'olive': 'olives',
+    'lasagna': 'lasagna',
+    'dumpling': 'dumplings',
+    'dim sum': 'dumplings',
+    'meatball': 'meatballs',
+    'nachos': 'nachos',
+    'fajita': 'fajitas',
+    'barbecue': 'kebab',
+    'sausage': 'sausage',
+    'guacamole': 'guacamole',
+    'crab': 'crab',
+    'lobster': 'lobster',
+    'oyster': 'shrimp',
+    'mussel': 'shrimp',
+    'quiche': 'quiche',
+    'pie': 'apple pie',
+    'cheesecake': 'cheesecake',
+    'brownie': 'brownie',
+    'macaron': 'macarons',
+    'pretzel': 'pretzel',
+    'biscuit': 'biscuits',
+    'candy': 'candy',
+    'milkshake': 'milkshake',
+    'jam': 'jam',
+    'honey': 'honey',
+    'butter': 'butter',
+    'casserole': 'mac and cheese',
+    'fried egg': 'egg fried',
+    'boiled egg': 'egg boiled',
+    'flatbread': 'naan',
+    'naan': 'naan',
+    'tortilla': 'tortilla',
+    'quinoa': 'quinoa',
+    'chickpea': 'chickpeas',
+    'granola': 'granola',
+    'peanut butter': 'peanut butter',
+    'poke': 'poke bowl',
+    'biryani': 'chicken biryani',
+    'pad thai': 'pad thai',
+    'mac and cheese': 'mac and cheese',
+    'lamb': 'lamb',
+    'tuna': 'tuna',
+    'turkey': 'chicken breast',
+    'water': 'water',
+  };
+
+  /// Broad words, used only when nothing more exact was seen.
+  static const _broad = {
+    'fruit': 'fruit salad',
+    'vegetable': 'mixed vegetables',
+    'produce': 'mixed vegetables',
+    'dessert': 'cake chocolate',
+    'baked goods': 'muffin',
+    'sweet': 'cake chocolate',
+    'confectionery': 'candy',
+    'fast food': 'cheeseburger',
+    'junk food': 'cheeseburger',
+    'breakfast': 'scrambled eggs',
+    'drink': 'water',
+    'beverage': 'water',
   };
 
   static String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[_\-]+'), ' ').trim();
 
   /// Turns what Vision saw into foods from our list, best first, no repeats.
+  /// Only words we know count, so things like "wood" or "textile" never
+  /// turn into a random food.
   static List<(BaseFood, double)> foods(List<Seen> seen) {
     final out = <(BaseFood, double)>[];
     final names = <String>{};
     final sorted = [...seen]..sort((a, b) => b.confidence.compareTo(a.confidence));
+    void add(String query, double conf) {
+      final hits = Foods.search(query);
+      if (hits.isEmpty) return;
+      final f = hits.first;
+      if (names.add(f.name)) out.add((f, conf));
+    }
+
     for (final s in sorted) {
       final l = _norm(s.label);
       if (_generic.contains(l)) continue;
@@ -166,11 +278,31 @@ class FoodVision {
           }
         }
       }
-      final hits = Foods.search(query ?? l);
-      if (hits.isEmpty) continue;
-      final f = hits.first;
-      if (names.add(f.name)) out.add((f, s.confidence));
+      if (query == null && l.length >= 4) {
+        // A food in our list whose name has this exact word.
+        final hits = Foods.search(l);
+        if (hits.isNotEmpty && RegExp('\\b${RegExp.escape(l)}\\b').hasMatch(hits.first.name.toLowerCase())) {
+          query = l;
+        }
+      }
+      if (query != null) add(query, s.confidence);
+    }
+    if (out.isEmpty) {
+      for (final s in sorted) {
+        final q = _broad[_norm(s.label)];
+        if (q != null) {
+          add(q, s.confidence);
+          break;
+        }
+      }
     }
     return out;
   }
+
+  /// True when Vision thinks the photo shows food at all.
+  static bool looksLikeFood(List<Seen> seen) =>
+      seen.any((s) => _generic.contains(_norm(s.label)) && s.confidence >= 0.2 && !_nonFood.contains(_norm(s.label)));
+
+  static const _nonFood = {'tableware', 'utensil', 'fork', 'spoon', 'knife', 'table', 'kitchen', 'restaurant', 'container',
+    'jar', 'bottle', 'glass', 'wood', 'textile', 'structure', 'people', 'adult', 'hand', 'liquid', 'cup', 'bowl', 'plate'};
 }

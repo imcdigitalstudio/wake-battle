@@ -38,20 +38,37 @@ class FoodVisionPlugin: NSObject, FlutterPlugin {
     }
     let orientation = CGImagePropertyOrientation(image.imageOrientation)
     DispatchQueue.global(qos: .userInitiated).async {
-      let request = VNClassifyImageRequest()
-      let handler = VNImageRequestHandler(cgImage: cg, orientation: orientation, options: [:])
-      do {
-        try handler.perform([request])
-        let found = (request.results ?? [])
-          .filter { $0.confidence > 0.02 }
-          .prefix(40)
-          .map { ["label": $0.identifier, "confidence": Double($0.confidence)] }
-        DispatchQueue.main.async { result(Array(found)) }
-      } catch {
+      // Look at the whole photo, then at its middle, where the food usually is.
+      // Each label keeps its best score from the two looks.
+      var best: [String: Float] = [:]
+      var lastError: Error?
+      let crops: [CGRect] = [
+        CGRect(x: 0, y: 0, width: 1, height: 1),
+        CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6),
+      ]
+      for crop in crops {
+        let request = VNClassifyImageRequest()
+        request.regionOfInterest = crop
+        let handler = VNImageRequestHandler(cgImage: cg, orientation: orientation, options: [:])
+        do {
+          try handler.perform([request])
+          for o in request.results ?? [] where o.confidence > 0.01 {
+            best[o.identifier] = max(best[o.identifier] ?? 0, o.confidence)
+          }
+        } catch {
+          lastError = error
+        }
+      }
+      if best.isEmpty, let error = lastError {
         DispatchQueue.main.async {
           result(FlutterError(code: "vision_failed", message: error.localizedDescription, details: nil))
         }
+        return
       }
+      let found = best.sorted { $0.value > $1.value }
+        .prefix(60)
+        .map { ["label": $0.key, "confidence": Double($0.value)] }
+      DispatchQueue.main.async { result(Array(found)) }
     }
   }
 }
