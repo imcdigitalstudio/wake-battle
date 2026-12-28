@@ -351,7 +351,7 @@ class _PhotoCardArt extends StatelessWidget {
                       Row(
                         children: [
                           Icon(Icons.local_fire_department_rounded, size: 18, color: SP.orange),
-                          Text(' 563 kcal', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                          Text(' 508 kcal', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         ],
                       ),
                     ],
@@ -362,7 +362,7 @@ class _PhotoCardArt extends StatelessWidget {
             const SizedBox(height: 14),
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [_Pill('Protein 43g', SP.protein), _Pill('Carbs 53g', SP.carbs), _Pill('Fat 19g', SP.fat)],
+              children: [_Pill('Protein 45g', SP.protein), _Pill('Carbs 66g', SP.carbs), _Pill('Fat 7g', SP.fat)],
             ),
           ],
         ),

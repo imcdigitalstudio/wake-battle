@@ -101,6 +101,7 @@ class Foods {
     BaseFood('Tomato', 18, 0.9, 3.9, 0.2, 123, '1 medium', ['veg']),
     BaseFood('Spinach, cooked', 23, 3, 3.8, 0.3, 180, '1 cup', ['veg']),
     BaseFood('Corn on the cob', 96, 3.4, 21, 1.5, 103, '1 ear', ['veg']),
+    BaseFood('Sweet corn', 86, 3.2, 19, 1.2, 82, '1/2 cup', ['veg']),
     BaseFood('Ranch dressing', 480, 1, 6, 50, 30, '2 tbsp'),
     BaseFood('Olive oil', 884, 0, 0, 100, 14, '1 tbsp', ['oil']),
     // Meals

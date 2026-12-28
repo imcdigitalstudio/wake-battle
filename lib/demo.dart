@@ -9,13 +9,13 @@ class Demo {
   /// What Apple Vision might say about a chicken rice bowl photo.
   static const seenBowl = [
     Seen('food', 0.93),
-    Seen('rice', 0.72),
-    Seen('chicken', 0.61),
-    Seen('avocado', 0.38),
-    Seen('beans', 0.27),
-    Seen('salad', 0.2),
+    Seen('chicken', 0.88),
+    Seen('brown rice', 0.74),
+    Seen('corn', 0.62),
+    Seen('tomato', 0.4),
+    Seen('salad', 0.3),
+    Seen('beans', 0.2),
     Seen('burrito', 0.16),
-    Seen('corn', 0.11),
   ];
 
   static FoodItem _f(String name, double g, double k, double p, double c, double f, String portion) =>
@@ -27,8 +27,8 @@ class Demo {
     note: 'Looks like about 1 cup of rice. Tap a food to change the amount.',
     items: [
       _f('Grilled chicken', 140, 231, 43, 0, 5, '1 piece'),
-      _f('White rice', 160, 208, 4.3, 45, 0.5, '1 cup'),
-      _f('Avocado', 50, 80, 1, 4.3, 7.4, '1/4 avocado'),
+      _f('Brown rice', 160, 197, 4.3, 42, 1.6, '1 cup'),
+      _f('Cherry tomatoes', 60, 11, 0.5, 2.3, 0.1, '4 tomatoes'),
       _f('Corn', 40, 38, 1.4, 8.4, 0.6, '1/4 cup'),
       _f('Black beans', 50, 66, 4.5, 12, 0.3, '1/4 cup'),
       _f('Salsa', 30, 11, 0.5, 2, 0.1, '2 tbsp'),

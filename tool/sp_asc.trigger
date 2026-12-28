@@ -1,1 +1,1 @@
-info age version review shots price avail subs status
+version subs reshots status

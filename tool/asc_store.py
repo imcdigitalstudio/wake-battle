@@ -215,7 +215,7 @@ def s_shots():
                                                                   'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': loc}}}}})['data']['id']
         have = all_pages(f'/v1/appScreenshotSets/{sid}/appScreenshots')
         good = [h for h in have if (h['attributes'].get('assetDeliveryState') or {}).get('state') in ('COMPLETE', 'UPLOAD_COMPLETE')]
-        if len(good) >= len(files):
+        if len(good) >= len(files) and not FORCE_SHOTS:
             out.append(f'{kind}: {len(good)} already')
             continue
         for h in have:
@@ -569,7 +569,8 @@ def s_submit():
     return '; '.join(out) + f'; submission state {st}'
 
 
-fns = {'addsubs': s_addsubs, 'addiaps': s_addiaps, 'info': s_info, 'age': s_age, 'version': s_version, 'review': s_review, 'shots': s_shots, 'price': s_price, 'avail': s_avail,
+FORCE_SHOTS = 'reshots' in steps
+fns = {'reshots': s_shots, 'addsubs': s_addsubs, 'addiaps': s_addiaps, 'info': s_info, 'age': s_age, 'version': s_version, 'review': s_review, 'shots': s_shots, 'price': s_price, 'avail': s_avail,
        'rights': s_rights, 'subs': s_subs, 'iap': s_iap, 'build': s_build, 'status': s_status,
        'newversion': s_newversion, 'event': s_event, 'submit': s_submit}
 fails = 0
