@@ -6,6 +6,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
+import 'package:in_app_review/in_app_review.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pedometer/pedometer.dart';
 
@@ -299,6 +300,21 @@ class _RingScreenState extends State<RingScreen> {
     await scheduleMainAlarm(widget.store); // tomorrow
     if (widget.store.pro) await scheduleAwakeCheck(); // a Pro feature
     if (mounted) setState(() => _newStreak = s);
+    unawaited(_maybeAskRating());
+  }
+
+  /// After the third morning won, ask once for an App Store rating.
+  Future<void> _maybeAskRating() async {
+    final store = widget.store;
+    if (store.askedRating || store.winDays.length < 3) return;
+    try {
+      await store.setAskedRating();
+      await Future<void>.delayed(const Duration(seconds: 2));
+      final review = InAppReview.instance;
+      if (await review.isAvailable()) await review.requestReview();
+    } catch (_) {
+      // A rating prompt is never worth an error on the wake-up screen.
+    }
   }
 
   Future<void> _stopSensors() async {

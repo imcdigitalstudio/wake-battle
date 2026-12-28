@@ -17,6 +17,38 @@ import 'welcome_screen.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
+/// The tab a link asked for, like wakebattle://open/week from the App Store
+/// event. The Week tab shows the wake-up streak.
+final linkTab = ValueNotifier<int?>(null);
+
+int? tabForLink(String? name) {
+  final uri = Uri.tryParse(name ?? '');
+  if (uri == null) return null;
+  final words = [uri.host, ...uri.pathSegments].map((w) => w.toLowerCase());
+  if (words.contains('week') || words.contains('challenge')) return 1;
+  if (words.contains('alarm')) return 0;
+  return null;
+}
+
+/// A link opens a tab, not a new page. This page closes itself at once.
+Route<void> _linkRoute(RouteSettings settings) {
+  final tab = tabForLink(settings.name);
+  if (tab != null) linkTab.value = tab;
+  return PageRouteBuilder<void>(
+    settings: settings,
+    opaque: false,
+    transitionDuration: Duration.zero,
+    reverseTransitionDuration: Duration.zero,
+    pageBuilder: (context, _, _) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final nav = Navigator.of(context);
+        if (nav.canPop()) nav.pop();
+      });
+      return const SizedBox.shrink();
+    },
+  );
+}
+
 Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
@@ -138,6 +170,7 @@ class _WakeBattleAppState extends State<WakeBattleApp> {
         navigatorKey: navigatorKey,
         theme: WB.theme(),
         home: AppRoot(key: ValueKey(_round), store: widget.store),
+        onGenerateRoute: _linkRoute,
       ),
     );
   }
@@ -160,9 +193,28 @@ class _AppRootState extends State<AppRoot> {
 
   bool get _pro => widget.store.pro || Purchases.instance.isPro;
 
+  void _onLink() {
+    final tab = linkTab.value;
+    if (tab == null) return;
+    linkTab.value = null;
+    if (mounted) setState(() => _tab = tab);
+  }
+
+  @override
+  void dispose() {
+    linkTab.removeListener(_onLink);
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    linkTab.addListener(_onLink);
+    final tab = linkTab.value;
+    if (tab != null) {
+      _tab = tab;
+      linkTab.value = null;
+    }
     Purchases.instance.onChange = () async {
       if (Purchases.instance.isPro) await widget.store.setPro(true);
       if (!mounted) return;

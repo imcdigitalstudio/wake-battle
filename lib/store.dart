@@ -26,6 +26,8 @@ class Store {
   int get bestStreak => _p.getInt('bestStreak') ?? streak;
   bool get onboarded => _p.getBool('onboarded') ?? false;
   bool get pro => _p.getBool('pro') ?? false;
+  bool get askedRating => _p.getBool('askedRating') ?? false;
+  Future<void> setAskedRating() => _p.setBool('askedRating', true);
 
   /// Day numbers of the mornings the person won.
   Set<int> get winDays =>

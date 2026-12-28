@@ -17,7 +17,7 @@ The alarm keeps ringing until you do a short move in front of your camera. Smile
 - The camera checks your move on your phone. Nothing is saved or sent
 - Are-you-awake check 5 minutes later, so you don't fall back asleep
 - Build your wake-up streak and see your week
-- Invite friends and compare streaks
+- Invite friends to wake up with you
 - No ads
 
 Wake Battle Pro unlocks all 7 moves and the are-you-awake check. Try it free for 3 days, then $29.99 a year or $7.99 a month. Cancel anytime in your store settings.

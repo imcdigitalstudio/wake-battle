@@ -62,7 +62,7 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                     const _Point(
                       icon: Icons.groups_outlined,
-                      text: 'Invite friends and compare streaks',
+                      text: 'Invite a friend to wake up with you',
                     ),
                     const _Point(
                       icon: Icons.local_fire_department,
