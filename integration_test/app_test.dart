@@ -62,16 +62,23 @@ void main() {
     expect(find.text('Check your meal'), findsOneWidget);
     await snap('04_meal');
     // Each food has its own size and piece buttons.
-    final kcal0 = int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!);
-    await t.scrollUntilVisible(find.byKey(const Key('size_0_l')), 200, scrollable: find.byType(Scrollable).first);
+    int kcal() => int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!);
+    Future<void> scrollTo(String key) => t.scrollUntilVisible(find.byKey(Key(key)), 200, scrollable: find.byType(Scrollable).first);
+    Future<void> up() => t.scrollUntilVisible(find.byKey(const Key('meal_kcal')), -200, scrollable: find.byType(Scrollable).first);
+    final kcal0 = kcal();
+    await scrollTo('size_0_l');
     await tap(t, 'size_0_l', 600);
     await tap(t, 'more_0', 600);
-    final kcal1 = int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!);
-    expect(kcal1, greaterThan(kcal0));
     await snap('04b_sizes');
+    await up();
+    await wait(t, 400);
+    expect(kcal(), greaterThan(kcal0));
+    await scrollTo('less_0');
     await tap(t, 'less_0', 600);
     await tap(t, 'size_0_m', 600);
-    expect(int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!), closeTo(kcal0, 1));
+    await up();
+    await wait(t, 400);
+    expect(kcal(), closeTo(kcal0, 1));
     await t.scrollUntilVisible(find.byKey(const Key('item_1')), 200, scrollable: find.byType(Scrollable).first);
     await wait(t, 500);
     await tap(t, 'item_1', 1000);
