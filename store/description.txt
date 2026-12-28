@@ -1,9 +1,9 @@
 Snap your food. See your calories.
 
-Take a photo of your meal and Spoonly names the food and shows calories, protein, carbs and fat for a normal serving. No weighing, no long searches. It works without internet, and your photo never leaves your phone.
+Take a photo of your meal and Spoonly names the food and shows calories, protein, carbs and fat for a normal serving. No weighing, no long searches. Spoonly's AI checks every food against its own food list, and you can change any amount with one tap. With no internet, a quick scan on your iPhone still works.
 
 SNAP, CHECK, DONE
-• Photo of your meal, counted right on your iPhone
+• Photo of your meal, counted in seconds by AI
 • Not the right food? Tap another with one touch
 • Tap a food to make the portion bigger or smaller
 • Fix it in words: "it was 2 eggs, not 3"
@@ -29,7 +29,7 @@ OPTIONAL HALAL CHECK
 Turn it on to see a halal check on the ingredients of packaged food you scan.
 
 PRIVATE
-No account. No ads. Your photos, log and weight stay on your phone.
+No account. No ads. Your log and weight stay on your phone. To count a photo, Spoonly sends only that photo to Google's Gemini AI, after you say yes. It is not kept, and it is not used to train the AI.
 
 FREE AND PRO
 Free: type your meals, search and barcode with no limit, 3 photo scans a day, your plan, weight chart, streak and 3 recipes.

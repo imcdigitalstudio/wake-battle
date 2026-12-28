@@ -160,7 +160,7 @@ def s_age():
 def s_version():
     v = version()
     call('PATCH', f'/v1/appStoreVersions/{v}', {'data': {'type': 'appStoreVersions', 'id': v, 'attributes': {
-        'copyright': C['copyright'], 'releaseType': 'MANUAL'}}})
+        'copyright': C['copyright'], 'releaseType': 'AFTER_APPROVAL'}}})
     locs = all_pages(f'/v1/appStoreVersions/{v}/appStoreVersionLocalizations')
     loc = [l for l in locs if l['attributes']['locale'] == 'en-US'][0]
     desc = open(os.path.join(BASE, C['description_file'])).read().strip()
@@ -168,7 +168,7 @@ def s_version():
     if C.get('whats_new'):
         attrs['whatsNew'] = C['whats_new']
     call('PATCH', f'/v1/appStoreVersionLocalizations/{loc["id"]}', {'data': {'type': 'appStoreVersionLocalizations', 'id': loc['id'], 'attributes': attrs}})
-    return 'description, keywords, promo text, support link, copyright, manual release'
+    return 'description, keywords, promo text, support link, copyright, automatic release after approval'
 
 
 def s_review():
