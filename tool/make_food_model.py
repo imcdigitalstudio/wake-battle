@@ -17,7 +17,7 @@ open('build/food_labels.txt', 'w').write('\n'.join(labels))
 
 layer = hub.KerasLayer('https://tfhub.dev/google/aiy/vision/classifier/food_V1/1', signature='default',
                        signature_outputs_as_dict=True)
-inp = tf.keras.Input((192, 192, 3), batch_size=1, dtype=tf.float32)
+inp = tf.keras.Input((192, 192, 3), batch_size=1, dtype=tf.float32, name='image')
 out = layer(inp)['default']
 model = tf.keras.Model(inp, out)
 x = np.random.rand(1, 192, 192, 3).astype('float32')
