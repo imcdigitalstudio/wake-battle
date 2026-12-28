@@ -55,6 +55,8 @@ void main() {
     await wait(t, 2500);
     expect(find.text('Check your meal'), findsOneWidget);
     await snap('04_meal');
+    await t.scrollUntilVisible(find.byKey(const Key('item_1')), 200, scrollable: find.byType(Scrollable).first);
+    await wait(t, 500);
     await tap(t, 'item_1', 1000);
     await tap(t, 'portion_done');
     await tap(t, 'meal_log', 1500);
