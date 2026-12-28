@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'dish_map.dart';
 import 'foods.dart';
 
 /// One thing the iPhone saw in the photo.
@@ -319,11 +320,12 @@ class FoodVision {
     // Dishes from the food model come first: it was made for meals.
     double rank(Seen s) => s.dish ? 1 + s.confidence : s.confidence;
     final sorted = [...seen]..sort((a, b) => rank(b).compareTo(rank(a)));
-    void add(String query, double conf) {
+    bool add(String query, double conf) {
       final hits = Foods.search(query);
-      if (hits.isEmpty) return;
+      if (hits.isEmpty) return false;
       final f = hits.first;
       if (names.add(f.name)) out.add((f, conf));
+      return true;
     }
 
     for (final s in sorted) {
@@ -362,7 +364,16 @@ class FoodVision {
           query = l;
         }
       }
-      if (query != null) add(query, rank(s));
+      if (query != null && add(query, rank(s))) continue;
+      // Not in our list: every dish the food model knows still gets a
+      // typical value for its kind (soup, curry, cake...). A dish we only
+      // know as "a dish" needs a surer guess before it is shown.
+      if (s.dish) {
+        final f = dishFood(s.label);
+        if (f != null && (dishKindOf[s.label] != 'mixed_dish' || s.confidence >= 0.3) && names.add(f.name)) {
+          out.add((f, rank(s)));
+        }
+      }
     }
     if (out.isEmpty) {
       for (final s in sorted) {
@@ -374,6 +385,14 @@ class FoodVision {
       }
     }
     return out;
+  }
+
+  /// A food for a dish name from the food photo model, with the typical
+  /// numbers of its kind. Null for names we can't show (codes like /g/12ab).
+  static BaseFood? dishFood(String label) {
+    if (label.startsWith('/')) return null;
+    final k = dishKinds[dishKindOf[label] ?? 'mixed_dish']!;
+    return BaseFood(label, k.kcal, k.p, k.c, k.f, k.g, k.portion);
   }
 
   /// True when Vision thinks the photo shows food at all.

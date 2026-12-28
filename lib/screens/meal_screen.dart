@@ -45,10 +45,24 @@ class _MealScreenState extends State<MealScreen> {
   bool _saveToo = false;
   late List<BaseFood> _alts = widget.alternatives;
 
+  /// How big the plate was next to one normal serving: Small, Medium, Large.
+  double _size = 1;
+  static const _sizes = [('Small', 0.7), ('Medium', 1.0), ('Large', 1.4)];
+
+  void _setSize(double v) {
+    if (v == _size) return;
+    final f = v / _size;
+    setState(() {
+      _m = _m.copyWith(items: [for (final it in _m.items) it.scaled(f)]);
+      _size = v;
+    });
+  }
+
   void _swap(BaseFood f) {
     final first = _m.items.isEmpty ? null : _m.items.first;
     final items = [f.item(), ..._m.items.skip(1)];
     setState(() {
+      _size = 1;
       _alts = [if (first != null) ...Foods.search(first.name).take(1), ..._alts.where((a) => a != f)];
       _m = _m.copyWith(items: items, title: items.length == 1 ? f.name.split(',').first : null);
     });
@@ -272,6 +286,31 @@ class _MealScreenState extends State<MealScreen> {
               ],
             ),
           ),
+          if (widget.isNew && _m.items.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Text('How big was it?', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: SP.muted)),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                for (final (label, v) in _sizes) ...[
+                  Expanded(
+                    child: ChoiceChip(
+                      key: Key('size_${label.toLowerCase()}'),
+                      label: SizedBox(width: double.infinity, child: Text(label, textAlign: TextAlign.center)),
+                      selected: _size == v,
+                      showCheckmark: false,
+                      selectedColor: SP.ink,
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: SP.line),
+                      labelStyle: TextStyle(fontWeight: FontWeight.w800, color: _size == v ? Colors.white : SP.ink),
+                      onSelected: (_) => _setSize(v),
+                    ),
+                  ),
+                  if (label != 'Large') const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ],
           if (_alts.isNotEmpty) ...[
             const SizedBox(height: 14),
             const Text('Not right? Tap the food:', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: SP.muted)),

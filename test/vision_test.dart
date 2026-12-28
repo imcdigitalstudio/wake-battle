@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spoonly/dish_map.dart';
 import 'package:spoonly/ai.dart';
 import 'package:spoonly/vision.dart';
 
@@ -53,5 +56,23 @@ void main() {
     final m = MealAi.fromSeen(const [Seen('structure', 0.8)]);
     expect(m.isFood, isFalse);
     expect(m.alternatives.length, greaterThan(5));
+  });
+  test('every dish the food model knows gets calories', () {
+    final m = MealAi.fromSeen(const [Seen('Scampi', 0.6, dish: true), Seen('food', 0.9)]);
+    expect(m.isFood, isTrue);
+    expect(m.items.first.name, 'Scampi');
+    expect(m.items.first.kcal, greaterThan(300));
+    final soup = names(const [Seen('Galbi-tang', 0.4, dish: true)]);
+    expect(soup, ['Galbi-tang']);
+    final labels = File('assets/model/food_labels.txt').readAsLinesSync().skip(1).where((l) => l.trim().isNotEmpty && !l.startsWith('/'));
+    for (final l in labels) {
+      expect(dishKindOf.containsKey(l), isTrue, reason: l);
+      expect(FoodVision.dishFood(l)!.kcal, greaterThan(0));
+    }
+  });
+  test('dish codes and unsure unknown dishes are not shown', () {
+    expect(names(const [Seen('/g/11b8_rxx4d', 0.8, dish: true)]), isEmpty);
+    expect(names(const [Seen('Efo riro', 0.15, dish: true)]), isEmpty);
+    expect(names(const [Seen('Efo riro', 0.5, dish: true)]), ['Efo riro']);
   });
 }

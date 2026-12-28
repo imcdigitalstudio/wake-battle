@@ -102,6 +102,12 @@ void main() {
     await tapKey(t, 'portion_done');
     final after = int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!);
     expect(after, lessThan(before));
+    // A large plate counts more, and Medium goes back.
+    await tapKey(t, 'size_large');
+    final large = int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!);
+    expect(large, closeTo(after * 1.4, 2));
+    await tapKey(t, 'size_medium');
+    expect(int.parse((t.widget(find.byKey(const Key('meal_kcal'))) as Text).data!), closeTo(after, 1));
     // Saving meals is a Pro feature.
     await tapKey(t, 'save_too');
     expect(find.text('Save meals with Pro'), findsOneWidget);

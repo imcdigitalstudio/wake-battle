@@ -136,7 +136,7 @@ class MealAi {
       title: title,
       items: items,
       confidence: t >= 0.5 ? 'high' : (t >= 0.25 ? 'medium' : 'low'),
-      note: 'Counted for one normal serving. Tap a food if yours was bigger or smaller.',
+      note: 'Counted for one normal serving. Pick Small or Large if yours was different.',
       alternatives: alts,
     );
   }
