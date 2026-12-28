@@ -28,4 +28,30 @@ void main() {
     expect(names(const [Seen('french_fries', 0.4), Seen('hamburger', 0.35)]), ['French fries', 'Cheeseburger']);
     expect(names(const [Seen('pepper_veggie', 0.3)]), ['Bell pepper']);
   });
+  test('food photo model dishes win over look-alikes', () {
+    final m = MealAi.fromSeen(const [
+      Seen('Hamburger', 0.55, dish: true), Seen('Pound cake', 0.08, dish: true),
+      Seen('dessert', 0.5), Seen('cake', 0.3), Seen('food', 0.9),
+    ]);
+    expect(m.items.first.name, 'Cheeseburger');
+    expect(m.alternatives.map((f) => f.name), contains('Pizza, cheese'));
+  });
+  test('dish names map to our foods', () {
+    String first(String d) => names([Seen(d, 0.5, dish: true)]).first;
+    expect(first('Chicago-style pizza'), 'Pizza, cheese');
+    expect(first('Hyderabadi biryani'), 'Chicken biryani');
+    expect(first('Chicken curry'), 'Chicken curry');
+    expect(first('Aloo paratha'), 'Paratha');
+    expect(first('Chole bhature'), startsWith('Chole'));
+    expect(first('Fried rice'), 'Fried rice');
+    expect(first('Chicken sandwich'), 'Chicken sandwich');
+    expect(first('Greek salad'), 'Greek salad');
+    expect(first('Idli'), 'Idli');
+    expect(first('Cheeseburger'), 'Cheeseburger');
+  });
+  test('nothing found still offers common meals', () {
+    final m = MealAi.fromSeen(const [Seen('structure', 0.8)]);
+    expect(m.isFood, isFalse);
+    expect(m.alternatives.length, greaterThan(5));
+  });
 }

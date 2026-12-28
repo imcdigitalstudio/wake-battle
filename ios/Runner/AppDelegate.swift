@@ -1,6 +1,7 @@
 import Flutter
 import UIKit
 import Vision
+import CoreML
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -38,8 +39,7 @@ class FoodVisionPlugin: NSObject, FlutterPlugin {
     }
     let orientation = CGImagePropertyOrientation(image.imageOrientation)
     DispatchQueue.global(qos: .userInitiated).async {
-      // Look at the whole photo, then at its middle, where the food usually is.
-      // Each label keeps its best score from the two looks.
+      // 1. Apple's general image AI: whole photo, then its middle.
       var best: [String: Float] = [:]
       var lastError: Error?
       let crops: [CGRect] = [
@@ -59,16 +59,63 @@ class FoodVisionPlugin: NSObject, FlutterPlugin {
           lastError = error
         }
       }
-      if best.isEmpty, let error = lastError {
+      // 2. The food photo model (about 2,000 dishes), on the phone too.
+      var dishes: [String: Float] = [:]
+      if let model = FoodVisionPlugin.foodModel() {
+        for crop in [VNImageCropAndScaleOption.centerCrop, .scaleFill] {
+          let request = VNCoreMLRequest(model: model)
+          request.imageCropAndScaleOption = crop
+          let handler = VNImageRequestHandler(cgImage: cg, orientation: orientation, options: [:])
+          do {
+            try handler.perform([request])
+            for o in (request.results as? [VNClassificationObservation] ?? []).prefix(15)
+            where o.confidence > 0.01 && o.identifier != "__background__" {
+              dishes[o.identifier] = max(dishes[o.identifier] ?? 0, o.confidence)
+            }
+          } catch {
+            lastError = error
+          }
+        }
+      }
+      if best.isEmpty && dishes.isEmpty, let error = lastError {
         DispatchQueue.main.async {
           result(FlutterError(code: "vision_failed", message: error.localizedDescription, details: nil))
         }
         return
       }
-      let found = best.sorted { $0.value > $1.value }
-        .prefix(60)
-        .map { ["label": $0.key, "confidence": Double($0.value)] }
-      DispatchQueue.main.async { result(Array(found)) }
+      let labels = best.sorted { $0.value > $1.value }.prefix(60)
+        .map { ["label": $0.key, "confidence": Double($0.value)] as [String: Any] }
+      let dishList = dishes.sorted { $0.value > $1.value }.prefix(15)
+        .map { ["label": $0.key, "confidence": Double($0.value), "kind": "dish"] as [String: Any] }
+      DispatchQueue.main.async { result(Array(dishList) + Array(labels)) }
+    }
+  }
+
+  private static var cachedModel: VNCoreMLModel?
+  private static let modelLock = NSLock()
+
+  /// Loads the food model from the app's files, compiling it once on first use.
+  static func foodModel() -> VNCoreMLModel? {
+    modelLock.lock()
+    defer { modelLock.unlock() }
+    if let m = cachedModel { return m }
+    let key = FlutterDartProject.lookupKey(forAsset: "assets/model/food.mlmodel")
+    guard let path = Bundle.main.path(forResource: key, ofType: nil) else { return nil }
+    do {
+      let fm = FileManager.default
+      let dir = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+      let compiled = dir.appendingPathComponent("food_v1.mlmodelc")
+      if !fm.fileExists(atPath: compiled.path) {
+        let tmp = try MLModel.compileModel(at: URL(fileURLWithPath: path))
+        try? fm.removeItem(at: compiled)
+        try fm.moveItem(at: tmp, to: compiled)
+      }
+      let ml = try MLModel(contentsOf: compiled)
+      let vm = try VNCoreMLModel(for: ml)
+      cachedModel = vm
+      return vm
+    } catch {
+      return nil
     }
   }
 }

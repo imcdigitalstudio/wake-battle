@@ -6,9 +6,12 @@ import 'foods.dart';
 
 /// One thing the iPhone saw in the photo.
 class Seen {
-  const Seen(this.label, this.confidence);
+  const Seen(this.label, this.confidence, {this.dish = false});
   final String label;
   final double confidence;
+
+  /// True when it came from the food photo model, which knows dishes.
+  final bool dish;
 }
 
 /// Asks Apple's built-in image AI (Vision) what is in a photo.
@@ -22,7 +25,7 @@ class FoodVision {
     final raw = await _ch.invokeMethod<List<dynamic>>('classify', {'image': jpeg});
     return [
       for (final r in raw ?? const [])
-        if (r is Map) Seen('${r['label']}', (r['confidence'] as num?)?.toDouble() ?? 0),
+        if (r is Map) Seen('${r['label']}', (r['confidence'] as num?)?.toDouble() ?? 0, dish: r['kind'] == 'dish'),
     ];
   }
 
@@ -144,6 +147,63 @@ class FoodVision {
     'sweet potato': 'sweet potato',
     'beans': 'black beans',
     'tofu': 'tofu',
+    'chicken curry': 'chicken curry',
+    'red curry': 'chicken curry',
+    'green curry': 'chicken curry',
+    'mutton curry': 'chicken curry',
+    'japanese curry': 'chicken curry',
+    'chicken karahi': 'chicken curry',
+    'butter chicken': 'butter chicken',
+    'tandoori chicken': 'tandoori chicken',
+    'tandoori': 'tandoori chicken',
+    'tikka': 'tandoori chicken',
+    'paneer': 'paneer curry',
+    'chole': 'chole',
+    'chole bhature': 'chole',
+    'chana': 'chole',
+    'rajma': 'rajma',
+    'paratha': 'paratha',
+    'roti': 'roti',
+    'chapati': 'roti',
+    'phulka': 'roti',
+    'bhatura': 'puri',
+    'bhature': 'puri',
+    'puri': 'puri',
+    'dosa': 'dosa',
+    'idli': 'idli',
+    'samosa': 'samosa',
+    'vada': 'vada',
+    'pav bhaji': 'pav bhaji',
+    'poha': 'poha',
+    'upma': 'upma',
+    'khichdi': 'khichdi',
+    'dal makhani': 'dal',
+    'dal bhat': 'dal',
+    'gulab jamun': 'gulab jamun',
+    'nugget': 'chicken nuggets',
+    'nuggets': 'chicken nuggets',
+    'chicken fingers': 'chicken nuggets',
+    'chicken nugget': 'chicken nuggets',
+    'noodle soup': 'noodle soup',
+    'greek salad': 'greek salad',
+    'potato salad': 'potato salad',
+    'french toast': 'french toast',
+    'steak sandwich': 'steak sandwich',
+    'cheesesteak': 'steak sandwich',
+    'veggie burger': 'veggie burger',
+    'frozen yogurt': 'frozen yogurt',
+    'rice pudding': 'rice pudding',
+    'white rice': 'white rice',
+    'jollof rice': 'fried rice',
+    'coconut rice': 'white rice',
+    'chicken rice': 'chicken biryani',
+    'hainanese chicken rice': 'chicken biryani',
+    'chicken sandwich': 'chicken sandwich',
+    'cheese fries': 'french fries',
+    'home fries': 'french fries',
+    'pound cake': 'cake chocolate',
+    'eggs benedict': 'egg boiled',
+    'deviled egg': 'egg boiled',
     'berries': 'blueberries',
     'raspberry': 'raspberries',
     'blackberry': 'blueberries',
@@ -248,7 +308,7 @@ class FoodVision {
     'beverage': 'water',
   };
 
-  static String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[_\-]+'), ' ').trim();
+  static String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r"[_\-,.()'’]+"), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
 
   /// Turns what Vision saw into foods from our list, best first, no repeats.
   /// Only words we know count, so things like "wood" or "textile" never
@@ -256,7 +316,9 @@ class FoodVision {
   static List<(BaseFood, double)> foods(List<Seen> seen) {
     final out = <(BaseFood, double)>[];
     final names = <String>{};
-    final sorted = [...seen]..sort((a, b) => b.confidence.compareTo(a.confidence));
+    // Dishes from the food model come first: it was made for meals.
+    double rank(Seen s) => s.dish ? 1 + s.confidence : s.confidence;
+    final sorted = [...seen]..sort((a, b) => rank(b).compareTo(rank(a)));
     void add(String query, double conf) {
       final hits = Foods.search(query);
       if (hits.isEmpty) return;
@@ -269,9 +331,24 @@ class FoodVision {
       if (_generic.contains(l)) continue;
       String? query = _synonyms[l];
       if (query == null) {
-        // Try each word, longest first: "grilled_chicken" -> "chicken".
-        final words = l.split(' ')..sort((a, b) => b.length.compareTo(a.length));
+        // Try each word. Dish names end with the dish ("Chicago-style pizza",
+        // "Chicken curry"), so try the last word first; for Vision's words,
+        // the longest first ("grilled_chicken" -> "chicken").
+        final words = l.split(' ');
+        if (s.dish) {
+          final pairs = [for (var i = 0; i + 1 < words.length; i++) '${words[i]} ${words[i + 1]}'];
+          for (final p in pairs.reversed) {
+            if (_synonyms.containsKey(p)) {
+              query = _synonyms[p];
+              break;
+            }
+          }
+          words.setAll(0, words.reversed.toList());
+        } else {
+          words.sort((a, b) => b.length.compareTo(a.length));
+        }
         for (final w in words) {
+          if (query != null) break;
           if (_synonyms.containsKey(w)) {
             query = _synonyms[w];
             break;
@@ -285,13 +362,13 @@ class FoodVision {
           query = l;
         }
       }
-      if (query != null) add(query, s.confidence);
+      if (query != null) add(query, rank(s));
     }
     if (out.isEmpty) {
       for (final s in sorted) {
         final q = _broad[_norm(s.label)];
         if (q != null) {
-          add(q, s.confidence);
+          add(q, rank(s));
           break;
         }
       }

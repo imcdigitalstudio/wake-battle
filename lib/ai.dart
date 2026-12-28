@@ -109,22 +109,44 @@ class MealAi {
   /// Picks the foods to show from what Vision saw.
   static MealEstimate fromSeen(List<Seen> seen) {
     final found = FoodVision.foods(seen);
-    if (found.isEmpty) return MealEstimate(title: '', items: const [], isFood: false);
+    if (found.isEmpty) return MealEstimate(title: '', items: const [], isFood: false, alternatives: popular());
+    // Scores above 1 come from the food photo model (1 + its confidence).
+    double real(double x) => x > 1 ? x - 1 : x;
     final top = found.first.$2;
-    final picked = found.where((f) => f.$2 >= 0.08 && f.$2 >= top * 0.35).take(3).toList();
+    final List<(BaseFood, double)> picked;
+    if (top > 1) {
+      // A dish name is the whole meal, so one or two of them.
+      picked = found.where((f) => f.$2 > 1 && real(f.$2) >= 0.1 && real(f.$2) >= real(top) * 0.5).take(2).toList();
+    } else {
+      picked = found.where((f) => f.$2 >= 0.08 && f.$2 >= top * 0.35).take(3).toList();
+    }
     if (picked.isEmpty) picked.add(found.first);
     final items = [for (final f in picked) f.$1.item()];
     final names = picked.map((f) => f.$1.name.split(',').first.toLowerCase()).toList();
     var title = names.length == 1 ? names.first : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
     title = title[0].toUpperCase() + title.substring(1);
+    final t = real(top);
+    final alts = <BaseFood>[];
+    final seenNames = {for (final f in picked) f.$1.name};
+    for (final f in [...found.skip(picked.length).map((f) => f.$1), ...popular()]) {
+      if (alts.length >= 8) break;
+      if (seenNames.add(f.name)) alts.add(f);
+    }
     return MealEstimate(
       title: title,
       items: items,
-      confidence: top >= 0.6 ? 'high' : (top >= 0.3 ? 'medium' : 'low'),
+      confidence: t >= 0.5 ? 'high' : (t >= 0.25 ? 'medium' : 'low'),
       note: 'Counted for one normal serving. Tap a food if yours was bigger or smaller.',
-      alternatives: [for (final f in found.skip(picked.length).take(6)) f.$1],
+      alternatives: alts,
     );
   }
+
+  /// Common meals, shown as quick picks when the guess is wrong.
+  static List<BaseFood> popular() => [
+        for (final q in ['cheeseburger', 'pizza cheese', 'chicken biryani', 'white rice', 'chicken sandwich', 'roti',
+          'chicken curry', 'fried rice', 'green salad', 'pasta', 'scrambled eggs', 'french fries'])
+          ...Foods.search(q).take(1),
+      ];
 
   Future<MealEstimate> describe(String text) async {
     return _post({'text': text});

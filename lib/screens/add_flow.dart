@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../ai.dart';
 import '../app_state.dart';
+import '../foods.dart';
 import '../models.dart';
 import '../theme.dart';
 import 'barcode_screen.dart';
@@ -160,6 +161,7 @@ class AnalyzingScreen extends StatefulWidget {
 class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _scan = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat(reverse: true);
   String? _error;
+  List<BaseFood> _picks = const [];
   int _phase = 0;
 
   static const _phases = ['Looking at your photo…', 'Finding the food…', 'Counting calories and protein…'];
@@ -192,7 +194,10 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
       }
       if (!mounted) return;
       if (!est.isFood) {
-        setState(() => _error = 'We could not tell which food this is. Try again from above, or type it instead.');
+        setState(() {
+          _picks = est.alternatives;
+          _error = 'We could not tell which food this is. Pick it below, try again, or type it.';
+        });
         return;
       }
       app.countAi();
@@ -219,6 +224,19 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
   void dispose() {
     _scan.dispose();
     super.dispose();
+  }
+
+  Future<void> _usePick(BaseFood f) async {
+    final app = AppScope.of(context);
+    final meal = Meal(
+      id: app.newId(),
+      at: app.timeForNewMeal(),
+      title: f.name.split(',').first,
+      items: [f.item()],
+      source: MealSource.photo,
+      imagePath: widget.path,
+    );
+    await MealScreen.open(context, meal, isNew: true, replace: true, alternatives: _picks.where((x) => x != f).toList());
   }
 
   @override
@@ -270,6 +288,18 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
                 Text(_phases[_phase], style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
               ] else ...[
                 Text(_error!, key: const Key('ai_error'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.4)),
+                if (_picks.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (final f in _picks.take(8))
+                        ActionChip(label: Text(f.name.split(',').first), onPressed: () => _usePick(f)),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 16),
                 BigButton(label: 'Try again', onTap: _run),
                 TextButton(
