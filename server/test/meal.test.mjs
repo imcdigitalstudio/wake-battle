@@ -80,3 +80,20 @@ test('bad requests', async () => {
   assert.equal((await handler(new Request('https://x', { method: 'GET' }))).status, 405);
   assert.equal((await handler(post({}))).status, 400);
 });
+
+test('a model Google stopped serving moves to the next Flash model', async () => {
+  const urls = [];
+  const answers = [{ ok: false, status: 404, json: async () => ({ error: { message: 'not found' } }) }, flash(good)];
+  globalThis.fetch = async (url) => { urls.push(url); return answers.shift(); };
+  const res = await handler(post({ text: 'two eggs' }));
+  assert.equal(res.status, 200);
+  assert.equal(urls.length, 2);
+  assert.notEqual(urls[0], urls[1]);
+});
+
+test('a Google error passes on its reason', async () => {
+  mock({ ok: false, status: 400, json: async () => ({ error: { message: 'API key not valid' } }) });
+  const res = await handler(post({ text: 'two eggs' }));
+  assert.equal(res.status, 502);
+  assert.equal((await res.json()).reason, 'API key not valid');
+});

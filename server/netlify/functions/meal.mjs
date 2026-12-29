@@ -1,7 +1,13 @@
 // Spoonly: turns a meal photo or a short description into foods with
 // calories and macros. The AI key stays here on the server, never in the app.
 
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+// Flash models to try in order. A model Google no longer serves (404) moves to the next one.
+const MODELS = (process.env.GEMINI_MODEL || 'gemini-3.6-flash,gemini-3.8-flash,gemini-3.5-flash-lite')
+  .split(',')
+  .map((m) => m.trim())
+  .filter(Boolean);
+// The lowest thinking each model takes: quick and cheap answers.
+const thinking = (model) => (model.startsWith('gemini-2.') ? { thinkingBudget: 0 } : { thinkingLevel: model.includes('3.8') ? 'low' : 'minimal' });
 
 const SYSTEM = `You are a careful nutrition estimator for a calorie counting app.
 List every separate food or drink you can see (or that the user describes), with a realistic portion.
@@ -85,8 +91,8 @@ export default async (req) => {
     return json(400, { error: 'send image, text or fix' });
   }
 
-  const ask = async () => {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+  const askModel = async (model) => {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
@@ -96,16 +102,31 @@ export default async (req) => {
           temperature: 0,
           responseMimeType: 'application/json',
           responseSchema: SCHEMA,
-          thinkingConfig: { thinkingBudget: 0 },
+          thinkingConfig: thinking(model),
         },
       }),
     });
     if (res.status === 429) return { status: 429, body: { error: 'busy' } };
-    if (!res.ok) return { status: 502, body: { error: 'ai error', status: res.status } };
+    if (!res.ok) {
+      let reason = '';
+      try {
+        reason = String((await res.json())?.error?.message || '').slice(0, 300);
+      } catch {}
+      return { status: 502, gone: res.status === 404, body: { error: 'ai error', status: res.status, model, reason } };
+    }
     const data = await res.json();
     const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
     const out = clean(text);
-    return out ? { status: 200, body: out } : { status: 502, body: { error: 'bad ai answer' } };
+    return out ? { status: 200, body: out } : { status: 502, body: { error: 'bad ai answer', model } };
+  };
+
+  const ask = async () => {
+    let r;
+    for (const model of MODELS) {
+      r = await askModel(model);
+      if (!r.gone) return r;
+    }
+    return r;
   };
 
   // A wrong-shaped answer gets one more try, then the app is told.
