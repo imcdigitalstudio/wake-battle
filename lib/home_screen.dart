@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'alarms.dart';
 import 'moves.dart';
 import 'store.dart';
+import 'system_alarm.dart';
 import 'theme.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -52,6 +53,9 @@ class _HomeScreenState extends State<HomeScreen> {
             : Permission.sensors,
       if (Platform.isAndroid) Permission.scheduleExactAlarm,
     ];
+    // iPhone: ask to use Apple's alarms, so it rings even when the app is
+    // closed. If the person says no, notifications ring instead.
+    if (Platform.isIOS) await SystemAlarm.requestAccess();
     for (final p in needed) {
       final s = await p.request();
       if (!s.isGranted && !s.isLimited) {

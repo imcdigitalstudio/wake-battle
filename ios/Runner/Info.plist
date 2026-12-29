@@ -88,8 +88,9 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
-		<string>audio</string>
 	</array>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Wake Battle rings your wake-up alarm, even when the app is closed or the phone is on silent.</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>com.gdelataillade.fetch</string>

@@ -14,6 +14,7 @@ import 'alarms.dart';
 import 'counters.dart';
 import 'moves.dart';
 import 'store.dart';
+import 'system_alarm.dart';
 import 'theme.dart';
 
 /// The screen that shows while the alarm rings.
@@ -50,10 +51,19 @@ class _RingScreenState extends State<RingScreen> {
   int _newStreak = 0;
   Timer? _emergencyTimer;
   int _emergencyLeft = 0;
+  Timer? _keepRinging;
 
   @override
   void initState() {
     super.initState();
+    // While this screen is open, keep the system alarm's "ring again" a
+    // little ahead. If the person leaves without the move, it rings again.
+    if (SystemAlarm.on) {
+      SystemAlarm.pushBack(widget.alarmId);
+      _keepRinging = Timer.periodic(const Duration(seconds: 60), (_) {
+        if (!_done) SystemAlarm.pushBack(widget.alarmId);
+      });
+    }
     if (!_isCheck) _start();
   }
 
@@ -294,8 +304,9 @@ class _RingScreenState extends State<RingScreen> {
     if (_done) return;
     _done = true;
     HapticFeedback.heavyImpact();
+    _keepRinging?.cancel();
     await _stopSensors();
-    await Alarm.stop(mainAlarmId);
+    await alarmFinished(mainAlarmId);
     final s = await widget.store.recordWin(DateTime.now());
     await scheduleMainAlarm(widget.store); // tomorrow
     if (widget.store.pro) await scheduleAwakeCheck(); // a Pro feature
@@ -340,8 +351,9 @@ class _RingScreenState extends State<RingScreen> {
       if (_emergencyLeft <= 0) {
         t.cancel();
         _done = true;
+        _keepRinging?.cancel();
         await _stopSensors();
-        await Alarm.stop(widget.alarmId);
+        await alarmFinished(widget.alarmId);
         await scheduleMainAlarm(widget.store);
         if (mounted) Navigator.of(context).pop();
       }
@@ -354,13 +366,16 @@ class _RingScreenState extends State<RingScreen> {
   }
 
   Future<void> _imAwake() async {
-    await Alarm.stop(awakeCheckId);
+    _done = true;
+    _keepRinging?.cancel();
+    await alarmFinished(awakeCheckId);
     if (mounted) Navigator.of(context).pop();
   }
 
   @override
   void dispose() {
     _emergencyTimer?.cancel();
+    _keepRinging?.cancel();
     _stopSensors();
     super.dispose();
   }

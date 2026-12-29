@@ -11,6 +11,7 @@ import 'paywall_screen.dart';
 import 'purchases.dart';
 import 'ring_screen.dart';
 import 'store.dart';
+import 'system_alarm.dart';
 import 'theme.dart';
 import 'week_screen.dart';
 import 'welcome_screen.dart';
@@ -114,6 +115,7 @@ class WakeBattleApp extends StatefulWidget {
 
 class _WakeBattleAppState extends State<WakeBattleApp> {
   StreamSubscription<AlarmSet>? _ringing;
+  StreamSubscription<int>? _systemFired;
   int? _showing;
   int _round = 0;
 
@@ -121,6 +123,23 @@ class _WakeBattleAppState extends State<WakeBattleApp> {
   void initState() {
     super.initState();
     _ringing = Alarm.ringing.listen(_onRinging);
+    if (SystemAlarm.on) {
+      // The iPhone alarm went off and the person opened the app: ring here.
+      _systemFired = SystemAlarm.fired.stream.listen(
+        (id) => ringNow(id, widget.store),
+      );
+      unawaited(SystemAlarm.init());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _askAlarmAccess());
+    }
+  }
+
+  /// People who set an alarm before this update get Apple's alarm question
+  /// once, then the alarm moves to Apple's alarm system.
+  Future<void> _askAlarmAccess() async {
+    final store = widget.store;
+    if (!store.enabled || !store.onboarded) return;
+    await SystemAlarm.requestAccess();
+    if (!await Alarm.isRinging(mainAlarmId)) await scheduleMainAlarm(store);
   }
 
   void _onRinging(AlarmSet set) {
@@ -156,6 +175,7 @@ class _WakeBattleAppState extends State<WakeBattleApp> {
   @override
   void dispose() {
     _ringing?.cancel();
+    _systemFired?.cancel();
     super.dispose();
   }
 
