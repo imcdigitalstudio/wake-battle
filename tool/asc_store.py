@@ -487,6 +487,34 @@ def s_build():
     return f'build {b["attributes"]["version"]} linked'
 
 
+def s_submit():
+    """Send the editable version to App Review, only after its build and Marketing URL are in place."""
+    v = version()
+    va = get(f'/v1/appStoreVersions/{v}')['data']['attributes']
+    b = get(f'/v1/appStoreVersions/{v}/build').get('data')
+    if not b:
+        raise ApiError(f'version {va.get("versionString")} has no build yet')
+    locs = all_pages(f'/v1/appStoreVersions/{v}/appStoreVersionLocalizations')
+    loc = [l for l in locs if l['attributes']['locale'] == 'en-US'][0]['attributes']
+    want = C.get('marketing_url')
+    if want and (loc.get('marketingUrl') or '').rstrip('/') != want.rstrip('/'):
+        raise ApiError(f'marketing URL is {loc.get("marketingUrl")!r}, expected {want!r}; not submitting')
+    open_subs = [s for s in all_pages(f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&limit=50')
+                 if s['attributes'].get('state') in ('READY_FOR_REVIEW', 'WAITING_FOR_REVIEW', 'IN_REVIEW', 'UNRESOLVED_ISSUES')]
+    if any(s['attributes']['state'] != 'READY_FOR_REVIEW' for s in open_subs):
+        return 'a review submission is already with Apple: ' + ', '.join(s['attributes']['state'] for s in open_subs)
+    sub = open_subs[0] if open_subs else call('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions',
+          'attributes': {'platform': 'IOS'}, 'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})['data']
+    items = all_pages(f'/v1/reviewSubmissions/{sub["id"]}/items')
+    if not items:
+        call('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems',
+             'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}},
+                               'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': v}}}}})
+    call('PATCH', f'/v1/reviewSubmissions/{sub["id"]}', {'data': {'type': 'reviewSubmissions', 'id': sub['id'],
+         'attributes': {'submitted': True}}})
+    return f'version {va.get("versionString")} sent to App Review (release: {va.get("releaseType")}, marketing URL {loc.get("marketingUrl")})'
+
+
 def s_status():
     v = version()
     va = get(f'/v1/appStoreVersions/{v}')['data']['attributes']
@@ -560,7 +588,7 @@ def s_tfstatus():
 
 
 fns = {'addsubs': s_addsubs, 'addiaps': s_addiaps, 'info': s_info, 'age': s_age, 'version': s_version, 'review': s_review, 'shots': s_shots, 'price': s_price, 'avail': s_avail,
-       'rights': s_rights, 'subs': s_subs, 'iap': s_iap, 'build': s_build, 'status': s_status, 'testflight': s_testflight, 'tfstatus': s_tfstatus}
+       'rights': s_rights, 'subs': s_subs, 'iap': s_iap, 'build': s_build, 'submit': s_submit, 'status': s_status, 'testflight': s_testflight, 'tfstatus': s_tfstatus}
 fails = 0
 for s in steps:
     try:

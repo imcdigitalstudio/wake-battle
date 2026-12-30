@@ -2,8 +2,8 @@
   "bundle": "com.imcdigitalstudio.pourcafe",
   "name": "Pour Café: Water Sort Puzzle",
   "subtitle": "Color sort coffee & boba game",
-  "privacy_url": "https://github.com/imcdigitalstudio/wake-battle/blob/pour-cafe/store/2_privacy_policy.md",
-  "support_url": "https://github.com/imcdigitalstudio/wake-battle/blob/pour-cafe/store/support.md",
+  "privacy_url": "https://imcdigitalstudio.com/pour-cafe/privacy.html",
+  "support_url": "https://imcdigitalstudio.com/pour-cafe/index.html",
   "category": "GAMES",
   "sub1": "GAMES_PUZZLE",
   "sub2": "GAMES_CASUAL",
@@ -105,5 +105,6 @@
         "0.99"
       ]
     ]
-  }
+  },
+  "marketing_url": "https://imcdigitalstudio.com"
 }
