@@ -50,7 +50,9 @@ String _mainBody(Store store) =>
 Future<void> scheduleMainAlarm(Store store) async {
   if (Platform.isIOS) {
     // On iPhone the system alarm rings, and the app rings only once opened.
-    if (!await Alarm.isRinging(mainAlarmId)) await Alarm.stop(mainAlarmId);
+    // Remove an in-app alarm left from an older version, but never the one
+    // that is about to ring the ring screen now.
+    await _removeOldInAppAlarm(mainAlarmId);
     if (!store.enabled) {
       await SystemAlarm.done(mainAlarmId);
       return;
@@ -71,6 +73,13 @@ Future<void> scheduleMainAlarm(Store store) async {
   await Alarm.set(
     alarmSettings: _settings(mainAlarmId, when, 'Wake up!', _mainBody(store)),
   );
+}
+
+Future<void> _removeOldInAppAlarm(int id) async {
+  final soon = DateTime.now().add(const Duration(seconds: 30));
+  for (final a in await Alarm.getAlarms()) {
+    if (a.id == id && a.dateTime.isAfter(soon)) await Alarm.stop(id);
+  }
 }
 
 /// The system alarm went off and the app is open: ring here now, so the

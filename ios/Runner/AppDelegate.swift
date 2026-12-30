@@ -121,6 +121,7 @@ final class WBSystemAlarm {
   func fired(_ id: Int) {
     defaults.set(id, forKey: pendingKey)
     stopAlerting(id: id)
+    cancelBackup(id: id)
     // If the person leaves the app without the move, it rings again.
     scheduleAgain(id: id, after: againDelay, countIt: false) { _ in }
     DispatchQueue.main.async {
@@ -130,6 +131,12 @@ final class WBSystemAlarm {
 
   /// The person tapped Stop on the system alarm without doing the move.
   func stopTapped(_ id: Int) {
+    if id == awakeCheckId {
+      // "I'm awake" on the awake check: that is the answer, no more rings.
+      cancelAll(id: id) {}
+      return
+    }
+    cancelBackup(id: id)
     scheduleAgain(id: id, after: 60, countIt: true) { _ in }
   }
 
@@ -162,6 +169,14 @@ final class WBSystemAlarm {
   private func mainUUID(_ id: Int) -> UUID {
     UUID(uuidString: String(format: "7AB1E000-0000-4000-8000-%012d", id)) ?? UUID()
   }
+
+  /// A second alarm 3 minutes after the main one. It rings if the person
+  /// taps "Do the move" but never opens the app. Stopped by the move.
+  private func backupUUID(_ id: Int) -> UUID {
+    UUID(uuidString: String(format: "7AB1E000-0000-4000-8001-%012d", id)) ?? UUID()
+  }
+
+  private let awakeCheckId = 2
 
   // MARK: - Scheduling
 
@@ -202,6 +217,7 @@ final class WBSystemAlarm {
       try? AlarmManager.shared.cancel(id: mainUUID(id))
     }
     #endif
+    cancelBackup(id: id)
     defaults.removeObject(forKey: againCountKey + String(id))
     let (title, body) = info(id: id)
     if useAlarmKit {
@@ -211,6 +227,10 @@ final class WBSystemAlarm {
         Task {
           do {
             try await WBAlarmKit.schedule(uuid: uuid, wbId: id, at: date, title: title)
+            if id != self.awakeCheckId {
+              try? await WBAlarmKit.schedule(
+                uuid: self.backupUUID(id), wbId: id, at: date.addingTimeInterval(180), title: title)
+            }
             DispatchQueue.main.async { done("alarmkit") }
           } catch {
             self.notify(prefix: "wb-\(id)-main-", at: date, title: title, body: body, count: 15)
@@ -260,7 +280,7 @@ final class WBSystemAlarm {
   private func isAlerting(id: Int) -> Bool {
     #if canImport(AlarmKit)
     if #available(iOS 26.0, *) {
-      let mine = Set([mainUUID(id)] + againIds(id).compactMap { UUID(uuidString: $0) })
+      let mine = Set([mainUUID(id), backupUUID(id)] + againIds(id).compactMap { UUID(uuidString: $0) })
       if let list = try? AlarmManager.shared.alarms {
         return list.contains { mine.contains($0.id) && $0.state == .alerting }
       }
@@ -273,9 +293,18 @@ final class WBSystemAlarm {
     #if canImport(AlarmKit)
     if #available(iOS 26.0, *) {
       try? AlarmManager.shared.stop(id: mainUUID(id))
+      try? AlarmManager.shared.stop(id: backupUUID(id))
       for s in againIds(id) {
         if let u = UUID(uuidString: s) { try? AlarmManager.shared.stop(id: u) }
       }
+    }
+    #endif
+  }
+
+  private func cancelBackup(id: Int) {
+    #if canImport(AlarmKit)
+    if #available(iOS 26.0, *) {
+      try? AlarmManager.shared.cancel(id: backupUUID(id))
     }
     #endif
   }
@@ -294,6 +323,7 @@ final class WBSystemAlarm {
 
   private func cancelAll(id: Int, _ done: @escaping () -> Void) {
     cancelAgain(id: id)
+    cancelBackup(id: id)
     cancelNotifications(prefix: "wb-\(id)-main-")
     #if canImport(AlarmKit)
     if #available(iOS 26.0, *) {
@@ -395,12 +425,24 @@ struct WBAlarmData: AlarmMetadata {
 @available(iOS 26.0, *)
 enum WBAlarmKit {
   static func schedule(uuid: UUID, wbId: Int, at date: Date, title: String) async throws {
-    let alert = AlarmPresentation.Alert(
-      title: LocalizedStringResource(stringLiteral: title),
-      stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.fill"),
-      secondaryButton: AlarmButton(text: "Do the move", textColor: .white, systemImageName: "figure.run"),
-      secondaryButtonBehavior: .custom
-    )
+    let alert: AlarmPresentation.Alert
+    if wbId == 2 {
+      // The "Are you awake?" check: one tap answers it.
+      alert = AlarmPresentation.Alert(
+        title: LocalizedStringResource(stringLiteral: title),
+        stopButton: AlarmButton(text: "I'm awake", textColor: .white, systemImageName: "checkmark"),
+        secondaryButton: nil,
+        secondaryButtonBehavior: nil
+      )
+    } else {
+      // Snooze rings again in 1 minute. Only the move in the app stops it.
+      alert = AlarmPresentation.Alert(
+        title: LocalizedStringResource(stringLiteral: title),
+        stopButton: AlarmButton(text: "Snooze", textColor: .white, systemImageName: "zzz"),
+        secondaryButton: AlarmButton(text: "Do the move", textColor: .white, systemImageName: "figure.run"),
+        secondaryButtonBehavior: .custom
+      )
+    }
     let attributes = AlarmAttributes<WBAlarmData>(
       presentation: AlarmPresentation(alert: alert),
       metadata: WBAlarmData(wbId: wbId),
@@ -417,8 +459,8 @@ enum WBAlarmKit {
   }
 }
 
-/// Stop on the system alarm. The alarm is stopped only by the move in the app,
-/// so this rings again in 1 minute.
+/// Snooze on the system alarm: rings again in 1 minute, because the alarm
+/// is stopped only by the move in the app. On the awake check it is "I'm awake".
 @available(iOS 26.0, *)
 struct WBStopAlarmIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "Stop for now"
