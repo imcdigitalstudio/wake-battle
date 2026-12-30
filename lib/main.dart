@@ -17,6 +17,7 @@ import 'week_screen.dart';
 import 'welcome_screen.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
+final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 /// The tab a link asked for, like wakebattle://open/week from the App Store
 /// event. The Week tab shows the wake-up streak.
@@ -55,8 +56,14 @@ Future<void> main() async {
     WidgetsFlutterBinding.ensureInitialized();
     // Show any error on screen, so a problem is never just a blank page.
     ErrorWidget.builder = (d) => _ErrorView(d.exceptionAsString());
+    final flutterError = FlutterError.onError;
+    FlutterError.onError = (d) {
+      SystemAlarm.log('flutter error: ${d.exceptionAsString()}');
+      flutterError?.call(d);
+    };
     Store store;
     try {
+      await SystemAlarm.loadStatus();
       await Alarm.init().timeout(const Duration(seconds: 8));
       store = await Store.open();
       WB.use(store.appStyle);
@@ -71,7 +78,10 @@ Future<void> main() async {
     // Talk to the store in the background, so the app opens fast.
     unawaited(Purchases.instance.init());
     runApp(WakeBattleApp(store: store));
-  }, (e, st) => runApp(_ErrorApp('$e\n\n$st')));
+  }, (e, st) {
+    SystemAlarm.log('dart error: $e\n$st');
+    runApp(_ErrorApp('$e\n\n$st'));
+  });
 }
 
 class _ErrorApp extends StatelessWidget {
@@ -125,16 +135,33 @@ class _WakeBattleAppState extends State<WakeBattleApp> {
     _ringing = Alarm.ringing.listen(_onRinging);
     if (SystemAlarm.on) {
       // The iPhone alarm went off and the person opened the app: ring here.
-      _systemFired = SystemAlarm.fired.stream.listen(
-        (id) => ringNow(id, widget.store),
-      );
+      _systemFired = SystemAlarm.fired.stream.listen((id) {
+        SystemAlarm.log('open from alarm id=$id');
+        ringNow(id, widget.store);
+      });
       unawaited(SystemAlarm.init());
-      WidgetsBinding.instance.addPostFrameCallback((_) => _askAlarmAccess());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _tellAboutCrash();
+        _askAlarmAccess();
+      });
     }
   }
 
   /// People who set an alarm before this update get Apple's alarm question
   /// once, then the alarm moves to Apple's alarm system.
+  /// After the app closed by mistake, say where the report is.
+  void _tellAboutCrash() {
+    if (!SystemAlarm.lastRingCrashed && !SystemAlarm.hasReport) return;
+    messengerKey.currentState?.showSnackBar(
+      const SnackBar(
+        duration: Duration(seconds: 8),
+        content: Text(
+          'Wake Battle closed by mistake last time. You can send the crash report from the Me tab.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _askAlarmAccess() async {
     final store = widget.store;
     if (!store.enabled || !store.onboarded) return;
@@ -188,6 +215,7 @@ class _WakeBattleAppState extends State<WakeBattleApp> {
         title: 'Wake Battle',
         debugShowCheckedModeBanner: false,
         navigatorKey: navigatorKey,
+        scaffoldMessengerKey: messengerKey,
         theme: WB.theme(),
         home: AppRoot(key: ValueKey(_round), store: widget.store),
         onGenerateRoute: _linkRoute,

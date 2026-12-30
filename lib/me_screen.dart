@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'purchases.dart';
 import 'store.dart';
 import 'style_picker.dart';
+import 'system_alarm.dart';
 import 'theme.dart';
 
 class MeScreen extends StatelessWidget {
@@ -137,6 +139,26 @@ class MeScreen extends StatelessWidget {
                 );
               }
             }),
+            if (SystemAlarm.on)
+              _row(Icons.bug_report_outlined, 'Send crash report', () async {
+                final path = await SystemAlarm.crashReportPath();
+                if (path == null) return;
+                if (!context.mounted) return;
+                final size = MediaQuery.of(context).size;
+                await SharePlus.instance.share(
+                  ShareParams(
+                    files: [XFile(path, mimeType: 'text/plain')],
+                    subject: 'Wake Battle crash report',
+                    // iPad needs a place to show the share box.
+                    sharePositionOrigin: Rect.fromLTWH(
+                      size.width / 2,
+                      size.height / 2,
+                      1,
+                      1,
+                    ),
+                  ),
+                );
+              }),
             _row(Icons.privacy_tip_outlined, 'Privacy', () {
               showDialog<void>(
                 context: context,

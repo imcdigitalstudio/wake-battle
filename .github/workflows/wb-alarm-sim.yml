@@ -1,0 +1,58 @@
+name: Wake Battle - Alarm flow on iPhone test phone
+
+on:
+  push:
+    branches: [alarmkit]
+    paths: ['lib/**', 'ios/**', 'integration_test/**', '.github/workflows/wb-alarm-sim.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sim:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick the newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
+          [ -n "$x" ] && sudo xcode-select -s "$x"
+          xcodebuild -version | head -1
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - name: Start an iPhone test phone
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[6-7]( Pro)?( Max)? \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          [ -z "$UDID" ] && UDID=$(xcrun simctl list devices available | grep -E "iPhone" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl list devices | grep "$UDID"
+      - name: Run the alarm flow
+        run: |
+          mkdir -p out
+          xcrun simctl spawn "$UDID" log stream --level debug --style compact \
+            --predicate 'process == "Runner"' > out/phone_log.txt 2>&1 &
+          echo $! > out/log.pid
+          set +e
+          flutter test integration_test/alarm_flow_test.dart -d "$UDID" 2>&1 | tee out/test_output.txt
+          code=${PIPESTATUS[0]}
+          kill $(cat out/log.pid) 2>/dev/null
+          echo "===== FLOW LINES ====="
+          grep -E "FLOW:|REPORT|dart:|fired|ring screen|camera|error|Error|Exception" out/test_output.txt | head -200
+          echo "===== CRASH REPORTS ====="
+          ls -la ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i runner || echo "none"
+          cp ~/Library/Logs/DiagnosticReports/*Runner* out/ 2>/dev/null || true
+          for f in out/*Runner*; do [ -f "$f" ] && head -120 "$f"; done
+          echo "===== PHONE LOG (errors) ====="
+          grep -iE "error|fault|crash|exception|terminat" out/phone_log.txt | tail -80
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alarm-flow
+          path: out/

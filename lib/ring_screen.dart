@@ -59,6 +59,8 @@ class _RingScreenState extends State<RingScreen> {
     // While this screen is open, keep the system alarm's "ring again" a
     // little ahead. If the person leaves without the move, it rings again.
     if (SystemAlarm.on) {
+      SystemAlarm.ringScreen(open: true);
+      SystemAlarm.log('ring screen id=${widget.alarmId} move=${_move.name}');
       SystemAlarm.pushBack(widget.alarmId);
       _keepRinging = Timer.periodic(const Duration(seconds: 60), (_) {
         if (!_done) SystemAlarm.pushBack(widget.alarmId);
@@ -68,6 +70,16 @@ class _RingScreenState extends State<RingScreen> {
   }
 
   Future<void> _start() async {
+    // The app closed by mistake on this screen last time: skip the camera,
+    // so the hold button always works to stop the alarm.
+    if (SystemAlarm.lastRingCrashed) {
+      SystemAlarm.log('safe mode: camera skipped after last crash');
+      setState(
+        () => _hint =
+            'The camera had a problem last time. Hold the button below to stop.',
+      );
+      return;
+    }
     if (_move == Move.walk) {
       setState(() => _hint = 'Get up and walk around');
       _steps = Pedometer.stepCountStream.listen(
@@ -82,7 +94,9 @@ class _RingScreenState extends State<RingScreen> {
       return;
     }
     try {
+      SystemAlarm.log('camera: finding cameras');
       final cams = await availableCameras();
+      SystemAlarm.log('camera: ${cams.length} found');
       _cameraInfo = cams.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.front,
         orElse: () => cams.first,
@@ -96,6 +110,7 @@ class _RingScreenState extends State<RingScreen> {
             : ImageFormatGroup.bgra8888,
       );
       await c.initialize();
+      SystemAlarm.log('camera: ready');
       if (_move.usesFace) {
         _face = FaceDetector(
           options: FaceDetectorOptions(enableClassification: true),
@@ -106,12 +121,14 @@ class _RingScreenState extends State<RingScreen> {
         );
       }
       await c.startImageStream(_onFrame);
+      SystemAlarm.log('camera: stream started');
       if (!mounted) return;
       setState(() {
         _camera = c;
         _hint = _move.howTo;
       });
-    } catch (_) {
+    } catch (e) {
+      SystemAlarm.log('camera error: $e');
       if (mounted) {
         setState(
           () => _hint = 'Camera not working. Hold the button below to stop.',
@@ -120,14 +137,24 @@ class _RingScreenState extends State<RingScreen> {
     }
   }
 
+  int _frames = 0;
+
   Future<void> _onFrame(CameraImage image) async {
     if (_busy || _done) return;
     _busy = true;
+    _frames++;
+    if (_frames == 1 || _frames == 30) {
+      SystemAlarm.log('camera: frame $_frames ${image.width}x${image.height}');
+    }
     try {
       final input = _toInputImage(image);
-      if (input == null) return;
+      if (input == null) {
+        if (_frames == 1) SystemAlarm.log('camera: frame not readable');
+        return;
+      }
       if (_face != null) {
         final faces = await _face!.processImage(input);
+        if (_frames == 1) SystemAlarm.log('face: first result ${faces.length}');
         final smiling =
             faces.isNotEmpty && (faces.first.smilingProbability ?? 0) > 0.7;
         _hold.add(smiling, DateTime.now());
@@ -137,14 +164,16 @@ class _RingScreenState extends State<RingScreen> {
         _setProgress(_hold.seconds);
       } else if (_pose != null) {
         final poses = await _pose!.processImage(input);
+        if (_frames == 1) SystemAlarm.log('pose: first result ${poses.length}');
         if (poses.isEmpty) {
           setState(() => _hint = 'Step back so the camera sees you');
           return;
         }
         _countPose(poses.first);
       }
-    } catch (_) {
+    } catch (e) {
       // Skip a bad frame.
+      if (_frames < 3) SystemAlarm.log('frame error: $e');
     } finally {
       _busy = false;
     }
@@ -305,6 +334,7 @@ class _RingScreenState extends State<RingScreen> {
     _done = true;
     HapticFeedback.heavyImpact();
     _keepRinging?.cancel();
+    SystemAlarm.log('move done');
     await _stopSensors();
     await alarmFinished(mainAlarmId);
     final s = await widget.store.recordWin(DateTime.now());
@@ -376,6 +406,7 @@ class _RingScreenState extends State<RingScreen> {
   void dispose() {
     _emergencyTimer?.cancel();
     _keepRinging?.cancel();
+    if (SystemAlarm.on) SystemAlarm.ringScreen(open: false);
     _stopSensors();
     super.dispose();
   }

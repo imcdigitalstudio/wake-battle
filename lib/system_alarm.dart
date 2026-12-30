@@ -25,6 +25,30 @@ class SystemAlarm {
     }
   }
 
+  /// True when the app ended while the ring screen was open last time
+  /// (most likely a crash). The ring screen then skips the camera.
+  static bool lastRingCrashed = false;
+
+  /// True when a crash report is saved on the phone.
+  static bool hasReport = false;
+
+  /// Reads what happened last time. Call once at app start.
+  static Future<void> loadStatus() async {
+    final s = await _call<Map<Object?, Object?>>('status');
+    lastRingCrashed = s?['lastRingCrashed'] == true;
+    hasReport = s?['hasReport'] == true;
+  }
+
+  /// Adds a line to the step log that goes in the crash report.
+  static Future<void> log(String text) => _call<void>('log', {'text': text});
+
+  /// Tells the phone the ring screen is open or closed.
+  static Future<void> ringScreen({required bool open}) =>
+      _call<void>('ringScreen', {'open': open});
+
+  /// Writes the crash report to a text file and returns its path.
+  static Future<String?> crashReportPath() => _call<String>('crashReport');
+
   /// Starts listening. Call once the app can show the ring screen.
   static Future<void> init() async {
     if (!on) return;

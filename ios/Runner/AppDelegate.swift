@@ -1,6 +1,7 @@
 import Flutter
 import UIKit
 import UserNotifications
+import MetricKit
 import alarm
 #if canImport(AlarmKit)
 import AlarmKit
@@ -14,6 +15,7 @@ import SwiftUI
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    WBCrashLog.shared.start()
     UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
     SwiftAlarmPlugin.registerBackgroundTasks()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
@@ -33,7 +35,8 @@ import SwiftUI
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
     if let id = WBSystemAlarm.alarmId(from: notification.request.identifier) {
-      WBSystemAlarm.shared.fired(id)
+      // The ring screen is already open: stay quiet, the person is on it.
+      if !WBCrashLog.shared.ringScreenOpen { WBSystemAlarm.shared.fired(id) }
       completionHandler([])
       return
     }
@@ -70,7 +73,9 @@ final class WBSystemAlarm {
   private let againCountKey = "wb.againCount"
   /// Rings again this long after the alarm fired, unless the move is done.
   private let againDelay: TimeInterval = 120
-  private let maxAgain = 20
+  /// Snooze rings again at most this many times.
+  private let maxAgain = 5
+  private let fireTimesKey = "wb.fireTimes"
 
   static func alarmId(from identifier: String) -> Int? {
     let parts = identifier.split(separator: "-")
@@ -107,6 +112,19 @@ final class WBSystemAlarm {
       case "done":
         guard let id = args["id"] as? Int else { return result(nil) }
         self.cancelAll(id: id) { result(nil) }
+      case "log":
+        WBCrashLog.shared.add("dart: \(args["text"] as? String ?? "")")
+        result(nil)
+      case "ringScreen":
+        WBCrashLog.shared.setRingScreenOpen(args["open"] as? Bool ?? false)
+        result(nil)
+      case "status":
+        result([
+          "lastRingCrashed": WBCrashLog.shared.lastRingCrashed,
+          "hasReport": WBCrashLog.shared.hasReport,
+        ])
+      case "crashReport":
+        result(WBCrashLog.shared.writeReport())
       case "takePending":
         let p = self.defaults.object(forKey: self.pendingKey) as? Int
         self.defaults.removeObject(forKey: self.pendingKey)
@@ -119,6 +137,25 @@ final class WBSystemAlarm {
 
   /// The alarm went off and the person opened the app (or the app was open).
   func fired(_ id: Int) {
+    // Never ring again and again: if this alarm opened the app 3 times in
+    // 5 minutes without the move being done, stop all its rings.
+    let now = Date().timeIntervalSince1970
+    let key = fireTimesKey + String(id)
+    var times = (defaults.array(forKey: key) as? [Double] ?? []).filter { now - $0 < 300 }
+    // Two calls a few seconds apart are the same alarm opening the app once.
+    if let last = times.last, now - last < 5 {
+      defaults.set(id, forKey: pendingKey)
+      DispatchQueue.main.async { self.channel?.invokeMethod("onFired", arguments: id) }
+      return
+    }
+    times.append(now)
+    defaults.set(times, forKey: key)
+    WBCrashLog.shared.add("fired id=\(id) count5min=\(times.count)")
+    if times.count > 3 {
+      WBCrashLog.shared.add("ring loop guard: stopped all rings for id=\(id)")
+      cancelAll(id: id) {}
+      return
+    }
     defaults.set(id, forKey: pendingKey)
     stopAlerting(id: id)
     cancelBackup(id: id)
@@ -131,6 +168,7 @@ final class WBSystemAlarm {
 
   /// The person tapped Stop on the system alarm without doing the move.
   func stopTapped(_ id: Int) {
+    WBCrashLog.shared.add("snooze/stop tapped id=\(id)")
     if id == awakeCheckId {
       // "I'm awake" on the awake check: that is the answer, no more rings.
       cancelAll(id: id) {}
@@ -208,6 +246,7 @@ final class WBSystemAlarm {
   }
 
   private func scheduleMain(id: Int, at date: Date, _ done: @escaping (String) -> Void) {
+    WBCrashLog.shared.add("schedule id=\(id) at=\(date) alarmkit=\(useAlarmKit)")
     // If this alarm is ringing right now (the app was opened from its icon),
     // show the ring screen instead of silencing it.
     if isAlerting(id: id) { fired(id) }
@@ -233,6 +272,7 @@ final class WBSystemAlarm {
             }
             DispatchQueue.main.async { done("alarmkit") }
           } catch {
+            WBCrashLog.shared.add("alarmkit schedule failed: \(error)")
             self.notify(prefix: "wb-\(id)-main-", at: date, title: title, body: body, count: 15)
             DispatchQueue.main.async { done("notifications") }
           }
@@ -250,7 +290,10 @@ final class WBSystemAlarm {
     if countIt {
       let n = defaults.integer(forKey: countKey) + 1
       defaults.set(n, forKey: countKey)
-      if n > maxAgain { return done(false) }
+      if n > maxAgain {
+        WBCrashLog.shared.add("snooze limit reached id=\(id)")
+        return done(false)
+      }
     }
     cancelAgain(id: id)
     let (title, body) = info(id: id)
@@ -331,7 +374,9 @@ final class WBSystemAlarm {
     }
     #endif
     defaults.removeObject(forKey: againCountKey + String(id))
+    defaults.removeObject(forKey: fireTimesKey + String(id))
     defaults.removeObject(forKey: pendingKey)
+    WBCrashLog.shared.add("done id=\(id)")
     done()
   }
 
@@ -362,6 +407,119 @@ final class WBSystemAlarm {
       let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: when)
       let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
       center.add(UNNotificationRequest(identifier: "\(prefix)\(n)", content: content, trigger: trigger))
+    }
+  }
+}
+
+/// Keeps a short step log and crash reports on the phone, so the person can
+/// send them with "Send crash report" on the Me tab. Nothing is sent by itself.
+final class WBCrashLog: NSObject, MXMetricManagerSubscriber {
+  static let shared = WBCrashLog()
+
+  private let queue = DispatchQueue(label: "wb.crashlog")
+  private(set) var lastRingCrashed = false
+  private(set) var ringScreenOpen = false
+  private var dir: URL {
+    let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    return docs.appendingPathComponent("wb_reports", isDirectory: true)
+  }
+  private var stepsFile: URL { dir.appendingPathComponent("steps.log") }
+  private var ringMarker: URL { dir.appendingPathComponent("ring_screen_open") }
+
+  var hasReport: Bool {
+    let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+    return files.contains { $0.hasPrefix("diag-") || $0.hasPrefix("exception-") }
+  }
+
+  func start() {
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    // The ring screen was open when the app last ended without closing it.
+    lastRingCrashed = FileManager.default.fileExists(atPath: ringMarker.path)
+    try? FileManager.default.removeItem(at: ringMarker)
+    NSSetUncaughtExceptionHandler { e in
+      WBCrashLog.shared.saveException(e)
+    }
+    if #available(iOS 14.0, *) {
+      MXMetricManager.shared.add(self)
+      saveDiagnostics(MXMetricManager.shared.pastDiagnosticPayloads)
+    }
+    let info = Bundle.main.infoDictionary ?? [:]
+    let version = info["CFBundleShortVersionString"] as? String ?? "?"
+    let build = info["CFBundleVersion"] as? String ?? "?"
+    add("app start version=\(version) build=\(build) ios=\(UIDevice.current.systemVersion) lastRingCrashed=\(lastRingCrashed)")
+  }
+
+  func setRingScreenOpen(_ open: Bool) {
+    ringScreenOpen = open
+    if open {
+      FileManager.default.createFile(atPath: ringMarker.path, contents: Data())
+    } else {
+      try? FileManager.default.removeItem(at: ringMarker)
+    }
+    add("ring screen \(open ? "open" : "closed")")
+  }
+
+  /// Adds one line to the step log, written to disk at once.
+  func add(_ text: String) {
+    let line = "\(ISO8601DateFormatter().string(from: Date())) \(text)\n"
+    queue.sync {
+      let fm = FileManager.default
+      if let attrs = try? fm.attributesOfItem(atPath: stepsFile.path),
+         let size = attrs[.size] as? Int, size > 300_000,
+         let old = try? String(contentsOf: stepsFile, encoding: .utf8) {
+        try? String(old.suffix(150_000)).write(to: stepsFile, atomically: true, encoding: .utf8)
+      }
+      if !fm.fileExists(atPath: stepsFile.path) {
+        fm.createFile(atPath: stepsFile.path, contents: nil)
+      }
+      if let h = try? FileHandle(forWritingTo: stepsFile) {
+        h.seekToEndOfFile()
+        h.write(line.data(using: .utf8) ?? Data())
+        h.synchronizeFile()
+        h.closeFile()
+      }
+    }
+  }
+
+  func saveException(_ e: NSException) {
+    let text = "\(e.name.rawValue)\n\(e.reason ?? "")\n" + e.callStackSymbols.joined(separator: "\n")
+    let url = dir.appendingPathComponent("exception-\(Int(Date().timeIntervalSince1970)).txt")
+    try? text.write(to: url, atomically: true, encoding: .utf8)
+  }
+
+  @available(iOS 14.0, *)
+  func didReceive(_ payloads: [MXDiagnosticPayload]) {
+    saveDiagnostics(payloads)
+  }
+
+  @available(iOS 14.0, *)
+  private func saveDiagnostics(_ payloads: [MXDiagnosticPayload]) {
+    for (i, p) in payloads.enumerated() {
+      let url = dir.appendingPathComponent("diag-\(Int(p.timeStampEnd.timeIntervalSince1970))-\(i).json")
+      if FileManager.default.fileExists(atPath: url.path) { continue }
+      try? p.jsonRepresentation().write(to: url)
+      add("crash report saved: \(url.lastPathComponent)")
+    }
+  }
+
+  /// Puts everything in one text file and returns its path.
+  func writeReport() -> String? {
+    var out = "Wake Battle report\n\n"
+    let files = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).sorted()
+    for f in files where f.hasPrefix("exception-") || f.hasPrefix("diag-") {
+      out += "===== \(f) =====\n"
+      out += (try? String(contentsOf: dir.appendingPathComponent(f), encoding: .utf8)) ?? ""
+      out += "\n\n"
+    }
+    out += "===== steps =====\n"
+    let steps = (try? String(contentsOf: stepsFile, encoding: .utf8)) ?? ""
+    out += String(steps.suffix(120_000))
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("wake_battle_report.txt")
+    do {
+      try out.write(to: url, atomically: true, encoding: .utf8)
+      return url.path
+    } catch {
+      return nil
     }
   }
 }
