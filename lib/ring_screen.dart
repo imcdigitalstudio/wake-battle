@@ -94,6 +94,10 @@ class _RingScreenState extends State<RingScreen> {
       return;
     }
     try {
+      // Opened from the lock screen, the app may not be fully open yet.
+      // Start the camera only once it is.
+      await _waitUntilOpen();
+      if (!mounted || _done) return;
       SystemAlarm.log('camera: finding cameras');
       final cams = await availableCameras();
       SystemAlarm.log('camera: ${cams.length} found');
@@ -138,6 +142,19 @@ class _RingScreenState extends State<RingScreen> {
   }
 
   int _frames = 0;
+
+  Future<void> _waitUntilOpen() async {
+    for (var i = 0; i < 100; i++) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    SystemAlarm.log(
+      'app state before camera: ${WidgetsBinding.instance.lifecycleState}',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+  }
 
   Future<void> _onFrame(CameraImage image) async {
     if (_busy || _done) return;
