@@ -81,7 +81,13 @@ final class WBSystemAlarm {
   func attach(messenger: FlutterBinaryMessenger) {
     let ch = FlutterMethodChannel(name: "wakebattle/system_alarm", binaryMessenger: messenger)
     channel = ch
-    ch.setMethodCallHandler { [weak self] call, result in
+    ch.setMethodCallHandler { [weak self] call, flutterResult in
+      // Flutter must get every answer on the main thread, or the app crashes.
+      let result: FlutterResult = { value in
+        if Thread.isMainThread { flutterResult(value) } else {
+          DispatchQueue.main.async { flutterResult(value) }
+        }
+      }
       guard let self = self else { return result(nil) }
       let args = call.arguments as? [String: Any] ?? [:]
       switch call.method {
