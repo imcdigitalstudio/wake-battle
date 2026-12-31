@@ -1,8 +1,12 @@
 name: RemoveTheBG - Send iPhone build to Apple
 
-# Run by hand only, after the owner says yes. Needs the secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
-# (the App Store Connect API key) in this repo's Settings > Secrets and variables > Actions.
+# Build-only copy of imcdigitalstudio/removethebg-app, kept on the removethebg branch of
+# wake-battle because the App Store Connect API key secrets live here.
+# Runs when tool/rtbg_release.trigger changes. Uploads to TestFlight only; never submits for review.
 on:
+  push:
+    branches: [removethebg]
+    paths: ['tool/rtbg_release.trigger']
   workflow_dispatch:
 
 permissions:
