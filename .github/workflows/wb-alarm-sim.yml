@@ -2,7 +2,7 @@ name: Wake Battle - Alarm flow on iPhone test phone
 
 on:
   push:
-    branches: [alarmkit]
+    branches: [alarmkit, mlkit-nofix]
     paths: ['lib/**', 'ios/**', 'integration_test/**', '.github/workflows/wb-alarm-sim.yml']
   workflow_dispatch:
 
@@ -39,8 +39,13 @@ jobs:
             --predicate 'process == "Runner"' > out/phone_log.txt 2>&1 &
           echo $! > out/log.pid
           set +e
+          flutter test integration_test/mlkit_test.dart -d "$UDID" 2>&1 | tee out/mlkit_output.txt
+          mcode=${PIPESTATUS[0]}
+          echo "===== MLKIT RESULT: $mcode ====="
+          grep -E "MLKIT:|All tests passed|Some tests failed|crash|Lost connection|Error" out/mlkit_output.txt | head -60
           flutter test integration_test/alarm_flow_test.dart -d "$UDID" 2>&1 | tee out/test_output.txt
           code=${PIPESTATUS[0]}
+          [ "$mcode" != "0" ] && code=$mcode
           kill $(cat out/log.pid) 2>/dev/null
           echo "===== FLOW LINES ====="
           grep -E "FLOW:|REPORT|dart:|fired|ring screen|camera|error|Error|Exception" out/test_output.txt | head -200
