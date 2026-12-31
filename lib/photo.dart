@@ -86,7 +86,7 @@ MaskResult _cleanMask(Uint8List png) {
   var x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (var y = 0, i = 0; y < h; y++) {
     for (var x = 0; x < w; x++, i += 4) {
-      var a = ((src[i + 3] - 40) * 255) ~/ 185;
+      var a = ((src[i + 3] - 8) * 255) ~/ 247;
       if (a < 0) a = 0;
       if (a > 255) a = 255;
       out[i] = 255;
