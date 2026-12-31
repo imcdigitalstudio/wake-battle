@@ -1,0 +1,104 @@
+name: Wake Battle - Test on a real iPhone (Firebase Test Lab)
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Test file
+        default: integration_test/mlkit_test.dart
+  push:
+    branches: [alarmkit]
+    paths: ['.github/workflows/wb-real-iphone.yml', 'tool/real_iphone/**']
+
+permissions:
+  contents: read
+
+jobs:
+  real:
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    env:
+      TEST_FILE: ${{ inputs.test || 'integration_test/mlkit_test.dart' }}
+      GCP_KEY: ${{ secrets.GCP_TESTLAB_KEY }}
+      GCP_PROJECT: ${{ vars.GCP_TESTLAB_PROJECT || 'wake-battle-test' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick the newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
+          [ -n "$x" ] && sudo xcode-select -s "$x"
+          xcodebuild -version | head -1
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Keep the test runner in the release build
+        run: |
+          python3 - <<'PY'
+          import re
+          s = open('pubspec.yaml').read()
+          blk = re.search(r'\n  integration_test:\n    sdk: flutter\n', s)
+          assert blk, 'integration_test dev dependency not found'
+          s = s.replace(blk.group(0), '\n', 1)
+          s = s.replace('\ndependencies:\n', '\ndependencies:\n  integration_test:\n    sdk: flutter\n', 1)
+          open('pubspec.yaml', 'w').write(s)
+          PY
+          flutter pub get
+      - name: Use the real-iPhone test runner
+        run: |
+          rm -f ios/RunnerTests/RunnerTests.swift
+          cp tool/real_iphone/RunnerTests.m ios/RunnerTests/RunnerTests.m
+          sed -i '' -e 's#RunnerTests.swift#RunnerTests.m#g' -e 's#lastKnownFileType = sourcecode.swift; path = RunnerTests.m#lastKnownFileType = sourcecode.c.objc; path = RunnerTests.m#' ios/Runner.xcodeproj/project.pbxproj
+          grep -n "RunnerTests.m" ios/Runner.xcodeproj/project.pbxproj
+      - name: Build for testing
+        run: |
+          flutter build ios --config-only --release --no-codesign "$TEST_FILE"
+          xcodebuild build-for-testing -workspace ios/Runner.xcworkspace -scheme Runner \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios_integ CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | tail -40
+          ls build/ios_integ/Build/Products
+      - name: Sign (Test Lab signs again with its own key)
+        run: |
+          cd build/ios_integ/Build/Products/Release-iphoneos
+          APP=Runner.app
+          find "$APP" -depth \( -name "*.framework" -o -name "*.dylib" -o -name "*.xctest" -o -name "*.appex" \) -print0 |
+            while IFS= read -r -d '' f; do codesign --force --sign - --timestamp=none "$f"; done
+          codesign --force --sign - --timestamp=none "$APP"
+          codesign --verify --deep --verbose "$APP"
+          ls "$APP/PlugIns"
+      - name: Zip the test
+        run: |
+          cd build/ios_integ/Build/Products
+          zip -qr "$GITHUB_WORKSPACE/ios_tests.zip" Release-iphoneos *.xctestrun
+          ls -la "$GITHUB_WORKSPACE/ios_tests.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-tests-zip
+          path: ios_tests.zip
+          retention-days: 5
+      - name: Run on a real iPhone
+        if: env.GCP_KEY != ''
+        run: |
+          printf '%s' "$GCP_KEY" > "$RUNNER_TEMP/key.json"
+          brew list --cask google-cloud-sdk >/dev/null 2>&1 || brew install --cask google-cloud-sdk >/dev/null
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/key.json"
+          gcloud config set project "$GCP_PROJECT"
+          gcloud firebase test ios models list --format="table(id,name,supportedVersionIds.list())"
+          MODEL=$(gcloud firebase test ios models list --format="value(id,supportedVersionIds.list())" | python3 -c '
+          import sys
+          best=None
+          for line in sys.stdin:
+              p=line.split(None,1)
+              if len(p)<2: continue
+              vs=[v for v in p[1].replace(";",",").split(",") if v.strip()]
+              top=max(vs,key=lambda v:[int(x) for x in v.strip().split("_") if x.isdigit()])
+              k=[int(x) for x in top.strip().split("_") if x.isdigit()]
+              if best is None or k>best[0]: best=(k,p[0],top.strip())
+          print(best[1]+","+best[2])')
+          echo "::notice::Real iPhone: $MODEL"
+          set +e
+          gcloud firebase test ios run --test ios_tests.zip \
+            --device "model=${MODEL%%,*},version=${MODEL##*,},locale=en_US,orientation=portrait" \
+            --timeout 10m --results-dir "wb-$GITHUB_RUN_ID" 2>&1 | tee testlab.txt
+          code=${PIPESTATUS[0]}
+          rm -f "$RUNNER_TEMP/key.json"
+          exit $code
