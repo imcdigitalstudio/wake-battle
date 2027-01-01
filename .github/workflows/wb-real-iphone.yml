@@ -6,12 +6,17 @@ on:
       test:
         description: Test file
         default: integration_test/mlkit_test.dart
+      zip_run:
+        description: Reuse the test zip from this run id (empty = build again)
+        default: ''
   push:
     branches: [alarmkit]
     paths: ['.github/workflows/wb-real-iphone.yml', 'tool/real_iphone/**']
 
 permissions:
   contents: read
+  id-token: write
+  actions: read
 
 jobs:
   real:
@@ -19,19 +24,22 @@ jobs:
     timeout-minutes: 75
     env:
       TEST_FILE: ${{ inputs.test || 'integration_test/mlkit_test.dart' }}
-      GCP_KEY: ${{ secrets.GCP_TESTLAB_KEY }}
-      GCP_PROJECT: ${{ vars.GCP_TESTLAB_PROJECT || 'wake-battle-test' }}
+      GCP_PROJECT: wake-battle-test
+      ZIP_RUN: ${{ inputs.zip_run || '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Pick the newest Xcode
+        if: env.ZIP_RUN == ''
         run: |
           x=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
           [ -n "$x" ] && sudo xcode-select -s "$x"
           xcodebuild -version | head -1
       - uses: subosito/flutter-action@v2
+        if: env.ZIP_RUN == ''
         with:
           channel: stable
       - name: Keep the test runner in the release build
+        if: env.ZIP_RUN == ''
         run: |
           python3 - <<'PY'
           import re
@@ -44,12 +52,14 @@ jobs:
           PY
           flutter pub get
       - name: Use the real-iPhone test runner
+        if: env.ZIP_RUN == ''
         run: |
           rm -f ios/RunnerTests/RunnerTests.swift
           cp tool/real_iphone/RunnerTests.m ios/RunnerTests/RunnerTests.m
           sed -i '' -e 's#RunnerTests.swift#RunnerTests.m#g' -e 's#lastKnownFileType = sourcecode.swift; path = RunnerTests.m#lastKnownFileType = sourcecode.c.objc; path = RunnerTests.m#' ios/Runner.xcodeproj/project.pbxproj
           grep -n "RunnerTests.m" ios/Runner.xcodeproj/project.pbxproj
       - name: Build for testing
+        if: env.ZIP_RUN == ''
         run: |
           flutter build ios --config-only --release --no-codesign "$TEST_FILE"
           xcodebuild build-for-testing -workspace ios/Runner.xcworkspace -scheme Runner \
@@ -57,6 +67,7 @@ jobs:
             -derivedDataPath build/ios_integ CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | tail -40
           ls build/ios_integ/Build/Products
       - name: Sign (Test Lab signs again with its own key)
+        if: env.ZIP_RUN == ''
         run: |
           cd build/ios_integ/Build/Products/Release-iphoneos
           APP=Runner.app
@@ -66,21 +77,31 @@ jobs:
           codesign --verify --deep --verbose "$APP"
           ls "$APP/PlugIns"
       - name: Zip the test
+        if: env.ZIP_RUN == ''
         run: |
           cd build/ios_integ/Build/Products
           zip -qr "$GITHUB_WORKSPACE/ios_tests.zip" Release-iphoneos *.xctestrun
           ls -la "$GITHUB_WORKSPACE/ios_tests.zip"
       - uses: actions/upload-artifact@v4
+        if: env.ZIP_RUN == ''
         with:
           name: ios-tests-zip
           path: ios_tests.zip
           retention-days: 5
+      - uses: actions/download-artifact@v4
+        if: env.ZIP_RUN != ''
+        with:
+          name: ios-tests-zip
+          run-id: ${{ env.ZIP_RUN }}
+          github-token: ${{ github.token }}
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/651147507615/locations/global/workloadIdentityPools/github/providers/wake-battle
+          service_account: gh-testlab@wake-battle-test.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
       - name: Run on a real iPhone
-        if: env.GCP_KEY != ''
         run: |
-          printf '%s' "$GCP_KEY" > "$RUNNER_TEMP/key.json"
-          brew list --cask google-cloud-sdk >/dev/null 2>&1 || brew install --cask google-cloud-sdk >/dev/null
-          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/key.json"
+          ls -la ios_tests.zip
           gcloud config set project "$GCP_PROJECT"
           gcloud firebase test ios models list --format="table(id,name,supportedVersionIds.list())"
           MODEL=$(gcloud firebase test ios models list --format="value(id,supportedVersionIds.list())" | python3 -c '
@@ -100,5 +121,11 @@ jobs:
             --device "model=${MODEL%%,*},version=${MODEL##*,},locale=en_US,orientation=portrait" \
             --timeout 10m --results-dir "wb-$GITHUB_RUN_ID" 2>&1 | tee testlab.txt
           code=${PIPESTATUS[0]}
-          rm -f "$RUNNER_TEMP/key.json"
+          echo "===== RESULT ====="
+          tail -30 testlab.txt
           exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testlab-result
+          path: testlab.txt
